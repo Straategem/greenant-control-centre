@@ -8,29 +8,60 @@ public partial class MainWindow
     static readonly string[] LaptopModes = ["Office (green)", "Balance (blue)", "Turbo (purple)", "Custom (white)"];
     int _laptopMode = -1, _sentMode = -1, _care = -1; bool _sendingMode; BatteryHealth.Info? _health; DateTime _healthRead, _careRead;
 
-    /// Sends a mode once per change. The maker's app also reacts to its button and the charger, so check again a little later.
+    int _sentWatts; bool? _service;
+    (int Mode, int Watts) Wanted { get { var m = _e.Current; int l = LaptopModeFor(m); return (l, WattLimit.Effective(l, _e.S.WattLimits[(int)m])); } }
+
+    /// Sends a mode and its watt limit once per change. The maker's app also reacts to its button and the charger, so check again a little later.
     async void SyncLaptopMode()
     {
-        if (_sendingMode || !_e.S.FollowButton || LaptopModeFor(_e.Current) == _sentMode) return;
+        if (_sendingMode || !_e.S.FollowButton || Wanted == (_sentMode, _sentWatts)) return;
         _sendingMode = true;
         try
         {
-            if (!await Task.Run(() => FanClient.Installed)) { _sentMode = LaptopModeFor(_e.Current); return; }
-            while (_sentMode != LaptopModeFor(_e.Current))
+            _service = await Task.Run(() => FanClient.Installed); if (_service == false) { (_sentMode, _sentWatts) = Wanted; return; }
+            while (_e.S.FollowButton && Wanted != (_sentMode, _sentWatts))
             {
-                int want = LaptopModeFor(_e.Current); var s = await FanClient.Ask(new("mode", Mode: want)); _sentMode = want; Took(s);
-                await Task.Delay(5000); if (LaptopModeFor(_e.Current) != want) continue;
-                s = await FanClient.Ask(new("status")); if (s is { Supported: true } && s.LaptopMode != want) s = await FanClient.Ask(new("mode", Mode: want)); Took(s);
+                var want = Wanted; (_sentMode, _sentWatts) = want; Took(await FanClient.Ask(new("mode", Mode: want.Mode, Watts: want.Watts)));
+                await Task.Delay(5000); if (Wanted != want) continue;
+                var s = await FanClient.Ask(new("status")); if (s is { Supported: true } && (s.LaptopMode, s.Watts) != want) s = await FanClient.Ask(new("mode", Mode: want.Mode, Watts: want.Watts)); Took(s);
             }
         }
-        finally { _sendingMode = false; }
+        finally { _sendingMode = false; ShowWatts(); }
     }
-    void Took(FanStatus? s) { if (s is { Supported: true }) { _laptopMode = s.LaptopMode; _care = s.ChargeCare; } ShowLaptopMode(); }
+
+    // ---- processor watt limits ----
+    int _limit; readonly System.Windows.Threading.DispatcherTimer _wattSave = new() { Interval = TimeSpan.FromMilliseconds(700) };
+    (System.Windows.Controls.Slider Slider, System.Windows.Controls.TextBlock Text)[] WattRows => [(W0, W0Text), (W1, W1Text), (W2, W2Text), (W3, W3Text)];
+    void StartWatts()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var (slider, _) = WattRows[i]; int max = WattLimit.Max[LaptopModeFor((Mode)i)], w = _e.S.WattLimits[i];
+            slider.Minimum = WattLimit.Min; slider.Maximum = max; slider.Value = w <= 0 ? max : Math.Clamp(w, WattLimit.Min, max);
+        }
+        _wattSave.Tick += (_, _) => { _wattSave.Stop(); _e.Save(); SyncLaptopMode(); }; ShowWatts(); // wait until the slider rests
+    }
+    void WattChanged(object o, RoutedPropertyChangedEventArgs<double> a)
+    {
+        if (!_ready) return; var s = (System.Windows.Controls.Slider)o; int i = int.Parse((string)s.Tag);
+        _e.S.WattLimits[i] = s.Value >= s.Maximum ? 0 : (int)s.Value; ShowWatts(); _wattSave.Stop(); _wattSave.Start();
+    }
+    void ShowWatts()
+    {
+        for (int i = 0; i < 4; i++) { var (slider, text) = WattRows[i]; text.Text = slider.Value < slider.Maximum ? $"{slider.Value:0} W" : i == 0 ? $"{WattLimit.CustomOwn} W" : "Laptop's own"; }
+        bool can = _service != false && _e.S.FollowButton; WattBox.IsEnabled = can; WattBox.Opacity = can ? 1 : .4;
+        WattNote.Text = !_e.S.FollowButton ? "Turn on the link with the performance button to use these."
+            : _service == false ? "To use these, add GreenAnt's optional laptop service. See the Fans tab."
+            : "Processor watt limits. Lower means cooler and longer on battery, but slower in heavy work. All the way right is the laptop's own limit." + (_limit > 0 ? $" In force now: {_limit} W." : "");
+    }
+    /// GreenAnt won't be there to look after a limit once it has exited, so give the laptop its own back.
+    void DropLimit() { if (_limit > 0 && _laptopMode >= 0 && _limit != WattLimit.Effective(_laptopMode, 0)) { int m = _laptopMode; Task.Run(() => FanClient.Ask(new("mode", Mode: m))).Wait(12_000); } }
+    void Took(FanStatus? s) { if (s is { Supported: true }) { _laptopMode = s.LaptopMode; _care = s.ChargeCare; _limit = s.Watts; } ShowLaptopMode(); ShowWatts(); }
     void ShowLaptopMode()
     {
         ButtonBox.IsEnabled = _button.Name != null;
         ButtonNote.Text = _button.Name == null ? "No supported performance button found on this laptop."
-            : _laptopMode >= 0 ? $"Laptop mode and button light: {LaptopModes[_laptopMode]}" : $"Laptop button is set to: {_button.Name}. To let GreenAnt change the button's light too, add fan control.";
+            : _laptopMode >= 0 ? $"Laptop mode and button light: {LaptopModes[_laptopMode]}" : $"Laptop button is set to: {_button.Name}. To let GreenAnt change the button's light too, add its optional laptop service.";
     }
 
     // ---- battery care ----

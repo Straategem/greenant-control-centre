@@ -34,12 +34,12 @@ sealed class FanKeeper : IDisposable
         {
             // Without the matching fan curve a fast mode could run on slow fans, so it's all or nothing.
             if (MakerCurves.For(r.Mode) == null) lock (_lock) _message = "Your laptop maker's fan settings for that mode weren't found, so its mode wasn't changed.";
-            else Guard(() => { if (_fan.SetLaptopMode(r.Mode)) { lock (_lock) _message = ""; _stock = r.Mode; _wake.Set(); } else lock (_lock) _message = "The laptop didn't accept that mode."; });
+            else Guard(() => { if (_fan.SetLaptopMode(r.Mode, r.Watts)) { lock (_lock) _message = ""; _stock = r.Mode; _wake.Set(); } else lock (_lock) _message = "The laptop didn't accept that mode."; });
         }
         if (r.Cmd == "care" && r.Mode is >= 0 and <= 2) Guard(() => { bool ok = _fan.SetChargeCare(r.Mode); lock (_lock) _message = ok ? "" : "The laptop didn't accept that battery care setting."; });
-        int mode = -1, care = -1; Guard(() => { mode = _fan.LaptopMode(); care = _fan.ChargeCare(); });
+        int mode = -1, care = -1, watts = 0; Guard(() => { mode = _fan.LaptopMode(); watts = _fan.Watts(); care = _fan.ChargeCare(); });
         var l = default((int CpuTemp, int GpuTemp, int Rpm1, int Rpm2, int Pct1, int Pct2)); Guard(() => l = _fan.Live());
-        lock (_lock) return new(true, _changed && _message == "" ? "Changing the fan curve. This can take half a minute." : _message, _s.Enabled, _applied && !_changed, l.CpuTemp, l.GpuTemp, l.Rpm1, l.Rpm2, l.Pct1, l.Pct2, _s.Cpu, _s.Gpu, mode, care);
+        lock (_lock) return new(true, _changed && _message == "" ? "Changing the fan curve. This can take half a minute." : _message, _s.Enabled, _applied && !_changed, l.CpuTemp, l.GpuTemp, l.Rpm1, l.Rpm2, l.Pct1, l.Pct2, _s.Cpu, _s.Gpu, mode, care, watts);
     }
     void Work()
     {
@@ -110,8 +110,10 @@ sealed class FanKeeper : IDisposable
         }
         lock (_lock) { _s.Ours = _s.Original = null; _s.Writing = false; Save(); }
     }
+    /// Puts the mode's own watt limit back.
+    void OwnLimit() { int m = _fan!.LaptopMode(); if (m >= 0 && _fan.Watts() != WattLimit.Effective(m, 0)) _fan.SetLaptopMode(m, 0); }
     void Guard(Action a) { try { a(); } catch (Exception e) when (e is System.Management.ManagementException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { lock (_lock) _message = "The fan controller had a problem: " + e.Message; } }
     void Save() { File.WriteAllText(_file + ".tmp", JsonSerializer.Serialize(_s)); File.Move(_file + ".tmp", _file, true); }
     /// Waits for any write to finish, then gives the fans back.
-    public void Dispose() { _stop = true; _wake.Set(); _worker?.Join(); if (_fan == null) return; Guard(GiveBack); _fan.Dispose(); }
+    public void Dispose() { _stop = true; _wake.Set(); _worker?.Join(); if (_fan == null) return; Guard(OwnLimit); Guard(GiveBack); _fan.Dispose(); }
 }

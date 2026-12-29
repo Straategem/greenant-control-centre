@@ -25,5 +25,5 @@ static class FanCurve
     }
 }
 
-sealed record FanRequest(string Cmd, bool Enabled = false, int[]? Cpu = null, int[]? Gpu = null, int Mode = -1);
-sealed record FanStatus(bool Supported, string Message, bool Enabled = false, bool Applied = false, int CpuTemp = 0, int GpuTemp = 0, int Fan1Rpm = 0, int Fan2Rpm = 0, int Fan1Pct = 0, int Fan2Pct = 0, int[]? Cpu = null, int[]? Gpu = null, int LaptopMode = -1, int ChargeCare = -1);
+sealed record FanRequest(string Cmd, bool Enabled = false, int[]? Cpu = null, int[]? Gpu = null, int Mode = -1, int Watts = 0);
+sealed record FanStatus(bool Supported, string Message, bool Enabled = false, bool Applied = false, int CpuTemp = 0, int GpuTemp = 0, int Fan1Rpm = 0, int Fan2Rpm = 0, int Fan1Pct = 0, int Fan2Pct = 0, int[]? Cpu = null, int[]? Gpu = null, int LaptopMode = -1, int ChargeCare = -1, int Watts = 0);

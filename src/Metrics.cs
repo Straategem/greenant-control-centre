@@ -4,9 +4,9 @@ namespace GreenAnt;
 /// Live usage figures from Windows' own counters, plus NVIDIA's library for temperature and power.
 sealed class Metrics
 {
-    public record Sample(double Cpu, double RamUsedGb, double RamTotalGb, double Gpu, double Disk, double DriveFreeGb, double DriveTotalGb, int? GpuTemp, double? GpuWatts, double? VramUsedGb, double? VramTotalGb);
+    public record Sample(double Cpu, double RamUsedGb, double RamTotalGb, double Gpu, double Disk, double DriveFreeGb, double DriveTotalGb, int? GpuTemp, double? GpuWatts, double? VramUsedGb, double? VramTotalGb, double? CpuWatts);
 
-    nint _query, _gpu, _disk; long _idle, _total; bool _nvml;
+    nint _query, _gpu, _disk, _energy; long _idle, _total; bool _nvml;
 
     public Sample Read(bool mayWakeNvidia)
     {
@@ -19,6 +19,7 @@ sealed class Metrics
         {
             PdhAddEnglishCounter(_query, @"\GPU Engine(*)\Utilization Percentage", 0, out _gpu);
             PdhAddEnglishCounter(_query, @"\PhysicalDisk(_Total)\% Idle Time", 0, out _disk);
+            PdhAddEnglishCounter(_query, @"\Energy Meter(*)\Power", 0, out _energy); // milliwatts, on processors that report it
         }
         PdhCollectQueryData(_query);
         // Sum every process on each engine, then report the busiest engine, as Task Manager does.
@@ -26,9 +27,10 @@ sealed class Metrics
         foreach (var (name, v) in Values(_gpu)) { int i = name.IndexOf("_luid", StringComparison.Ordinal); if (i >= 0) engines[name[i..]] = engines.GetValueOrDefault(name[i..]) + v; }
         double gpu = engines.Count == 0 ? 0 : engines.Values.Max();
         var idleDisk = Values(_disk); double disk = idleDisk.Count == 0 ? 0 : 100 - idleDisk[0].Value;
+        double mw = Values(_energy).Where(e => e.Name.EndsWith("_PKG", StringComparison.OrdinalIgnoreCase)).Sum(e => e.Value);
         var sys = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
         var nv = mayWakeNvidia ? ReadNvidia() : StopNvidia();
-        return new(Pct(cpu), (mem.TotalPhys - mem.AvailPhys) / GB, mem.TotalPhys / GB, Pct(gpu), Pct(disk), sys.TotalFreeSpace / GB, sys.TotalSize / GB, nv.Temp, nv.Watts, nv.Used, nv.Total);
+        return new(Pct(cpu), (mem.TotalPhys - mem.AvailPhys) / GB, mem.TotalPhys / GB, Pct(gpu), Pct(disk), sys.TotalFreeSpace / GB, sys.TotalSize / GB, nv.Temp, nv.Watts, nv.Used, nv.Total, mw is > 0 and < 1_000_000 ? mw / 1000 : null);
     }
     static double Pct(double v) => Math.Clamp(v, 0, 100);
 

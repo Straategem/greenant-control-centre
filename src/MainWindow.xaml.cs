@@ -19,7 +19,7 @@ public partial class MainWindow : Window
         AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton; RemindBox.IsChecked = _e.S.ChargeReminder;
         BrightSlider.Value = _e.S.BatteryBrightness; ShowBright();
         UseTheme(Light); Curve.Edited += CurveEdited; Picker.Picked += ColourPicked; ShowCurve();
-        _ready = true; StartLights();
+        StartWatts(); _ready = true; StartLights();
         if (preview) return;
         using var img = Application.GetResourceStream(new Uri("pack://application:,,,/ant.ico")).Stream;
         _tray = new() { Icon = new System.Drawing.Icon(img), Visible = true, Text = "GreenAnt", ContextMenuStrip = new() };
@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         _tray.ContextMenuStrip.Items.Add("Exit and restore normal settings", null, (_, _) => Quit());
         _tray.DoubleClick += (_, _) => Reveal();
         _button.Pressed += m => Dispatcher.BeginInvoke(() => { if (m is { } x && _e.S.FollowButton && _onAc) { _sentMode = -1; Pick(x); } else Refresh(); });
-        SystemEvents.PowerModeChanged += (_, a) => { if (a.Mode != PowerModes.Suspend) Dispatcher.BeginInvoke(() => { _watts.Clear(); Refresh(); SendAll(); }); };
+        SystemEvents.PowerModeChanged += (_, a) => { if (a.Mode != PowerModes.Suspend) Dispatcher.BeginInvoke(() => { _watts.Clear(); _sentMode = -1; /* the laptop may have reset itself */ Refresh(); SendAll(); }); };
         SystemEvents.SessionEnding += (_, _) => _e.Save();
         IsVisibleChanged += (_, _) => Pace(); StateChanged += (_, _) => Pace();
         _timer.Tick += (_, _) => Refresh(); Pace(); _timer.Start(); Refresh();
@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     bool Shown => IsVisible && WindowState != WindowState.Minimized;
     void Pace() { _timer.Interval = TimeSpan.FromSeconds(!Shown ? 30 : _onAc ? 2 : 5); if (Shown) Refresh(); }
     public void Reveal() { Show(); WindowState = WindowState.Normal; Activate(); }
-    void Quit() { _e.Restore(); _exit = true; _tray!.Visible = false; Application.Current.Shutdown(); }
+    void Quit() { _e.Restore(); DropLimit(); _exit = true; _tray!.Visible = false; Application.Current.Shutdown(); }
     protected override void OnClosing(CancelEventArgs a) { if (!_exit && _tray != null) { a.Cancel = true; Hide(); } base.OnClosing(a); }
 
     async void Refresh()
@@ -63,11 +63,11 @@ public partial class MainWindow : Window
         if (_tray != null) _tray.Text = $"GreenAnt: {_e.Current}, {b.Percent}%" + (b.OnAc ? "" : $", {w:0} W");
         var btns = new[] { M0, M1, M2, M3 }; _painting = true; for (int i = 0; i < 4; i++) btns[i].IsChecked = (int)_e.Current == i; _painting = false;
         Last.Text = _e.LastAction;
-        ShowLaptopMode(); if (act) SyncLaptopMode(); await ShowHealth(act); await ShowCare(b, act);
+        ShowLaptopMode(); ShowWatts(); if (act) SyncLaptopMode(); await ShowHealth(act); await ShowCare(b, act);
         if (s == null) return; await RefreshPage();
         double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); History.Add(s.Cpu, s.Gpu);  
         foreach (var (bar, val, v) in new[] { (GpuBar, GpuVal, s.Gpu), (CpuBar, CpuVal, s.Cpu), (RamBar, RamVal, ram), (DiskBar, DiskVal, used) }) { bar.Set(v); val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }
-        CpuNote.Text = $"{Environment.ProcessorCount} threads"; RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} GB free\n{s.Disk:0}% busy";
+        CpuNote.Text = $"{Environment.ProcessorCount} threads" + (s.CpuWatts is { } cw ? $"\nUsing {cw:0} W" : ""); RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} GB free\n{s.Disk:0}% busy";
         var bits = new List<string>(); if (s.GpuTemp is { } c) bits.Add($"{c} °C"); if (s.GpuWatts is { } gw) bits.Add($"{gw:0} W");
         GpuNote.Text = string.Join(", ", bits) + (s.VramUsedGb is { } v2 ? $"\n{v2:0.0} of {s.VramTotalGb:0} GB video memory" : g.NvidiaAsleep ? "NVIDIA is asleep" : g.NvidiaPresent ? "Details paused to save power" : "");
         bool nvScreen = p?.Adapter.Contains("NVIDIA") ?? false; GfxTitle.SetResourceReference(ForegroundProperty, g.NvidiaPresent && (!g.IntelPresent || nvScreen) ? "Amber" : "Ink");

@@ -12,7 +12,7 @@ static class FanClient
     {
         try
         {
-            using var limit = new CancellationTokenSource(r.Cmd == "set" ? 15_000 : 4_000);
+            using var limit = new CancellationTokenSource(r.Cmd == "status" ? 4_000 : 15_000);
             using var p = new NamedPipeClientStream(".", "GreenAnt.Fan", PipeDirection.InOut, PipeOptions.Asynchronous);
             await p.ConnectAsync(limit.Token); await p.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(r) + "\n"), limit.Token);
             var buf = new byte[4096]; int n = 0;

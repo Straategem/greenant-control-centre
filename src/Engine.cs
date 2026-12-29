@@ -14,6 +14,7 @@ sealed class Settings
     public bool LowerRefresh { get; set; } = true;
     public bool CalmBackgroundApps { get; set; } = true;
     public bool KeepBatteryHistory { get; set; }          // off unless the user turns it on; stays on this PC
+    public int[] WattLimits { get; set; } = [25, 0, 0, 0]; // processor watts for each mode, 0 = the laptop's own
     public int CareAfterFullCharge { get; set; } = -1;    // battery care to go back to after "charge fully once"
     public bool ChargeReminder { get; set; } = true;
     public int HealthWarned { get; set; }                 // battery health level already warned about
@@ -34,6 +35,7 @@ sealed class Settings
         BatteryBrightness = Math.Clamp(BatteryBrightness, 10, 100);
         if (!Guid.TryParse(SavedPlan, out _)) SavedPlan = Hardware.BalancedPlan;
         Lights = CleanLights(Lights);
+        if (WattLimits is not { Length: 4 }) WattLimits = [25, 0, 0, 0]; for (int i = 0; i < 4; i++) WattLimits[i] = Math.Clamp(WattLimits[i], 0, 160);
         LightProfiles = (LightProfiles ?? []).Where(p => p.Key.Trim().Length is > 0 and <= 40).Select(p => (p.Key, Value: CleanLights(p.Value))).Where(p => p.Value.Count > 0).Take(MaxProfiles).ToDictionary(p => p.Key, p => p.Value);
         if (Selected is { } m && !Enum.IsDefined(m)) Selected = null;
         BackgroundApps ??= [];

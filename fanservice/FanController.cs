@@ -3,7 +3,8 @@ namespace GreenAnt;
 
 /// Talks to the fan controller in Uniwill-built laptops through the firmware's own Windows interface.
 /// It can write to three places only: the 96-byte fan curve table, the few settings that make up the laptop's own
-/// four modes, and the battery care setting, using only the values the maker uses. The laptop's firmware runs the curve by itself, so the fans still
+/// four modes, and the battery care setting, using only the values the maker uses or a lower processor
+/// watt limit. The laptop's firmware runs the curve by itself, so the fans still
 /// respond to heat if GreenAnt or Windows stops.
 sealed class FanController : IDisposable
 {
@@ -80,9 +81,13 @@ sealed class FanController : IDisposable
     /// One request returns two neighbouring bytes, the first in the low half.
     int Pair(int address) => (int)(Call((uint)address | 0x0100UL << 32) & 0xFFFF);
     // The maker's four modes on the tested model: Office, Balance, Turbo, Custom. The firmware also sets the button's light from these.
-    static readonly (int Address, byte[] Values)[] ModeSettings = [(0x0743, [1, 1, 7, 7]), (0x0745, [0, 0, 0xFF, 0xFF]), (0x0746, [0, 0, 0x19, 0x19]), (0x0783, [0, 0, 0, 75]), (0x0784, [0, 0, 0, 75]), (0x0785, [0, 0, 0, 125])];
+    static readonly (int Address, byte[] Values)[] ModeSettings = [(0x0743, [1, 1, 7, 7]), (0x0745, [0, 0, 0xFF, 0xFF]), (0x0746, [0, 0, 0x19, 0x19])];
     static readonly byte[] ModeBits = [0xA0, 0x00, 0x10, 0x00];
-    public int LaptopMode() => (Read(0x0727) & 0x40) != 0 ? 3 : (Read(0x0751) & 0xB0) switch { 0xA0 => 0, 0x00 => 1, 0x10 => 2, _ => -1 };
+    // 0x0727 bit 6 makes the firmware use the watt limits in 0x0783-0x0785. The maker sets it only in Custom, but it works in every mode.
+    bool Limited() => (Read(0x0727) & 0x40) != 0;
+    public int LaptopMode() => (Read(0x0751) & 0xB0) switch { 0xA0 => 0, 0x00 => Limited() && Read(0x0743) == 7 ? 3 : 1, 0x10 => 2, _ => -1 };
+    /// The processor watt limit in force, or 0 for the mode's own.
+    public int Watts() => Limited() ? Read(0x0783) : 0;
     /// 0 = full charge, 1 and 2 = the maker's battery care settings, which charge less.
     public int ChargeCare() => Read(0x07A6) >> 4 & 3;
     public bool SetChargeCare(int level)
@@ -94,16 +99,18 @@ sealed class FanController : IDisposable
         }
         return ChargeCare() == level;
     }
-    public bool SetLaptopMode(int m)
+    public bool SetLaptopMode(int m, int watts)
     {
+        byte limit = (byte)WattLimit.Effective(m, watts); var limits = new[] { (0x0783, limit), (0x0784, limit), (0x0785, (byte)(limit > 0 ? 125 : 0)) }; // steady, short burst, peak
         for (int attempt = 0; attempt < 3; attempt++)
         {
             byte custom = Read(0x0727), bits = Read(0x0751);
-            if (m != 3) Send(0x0727, (byte)(custom & ~0x40)); // leave custom before clearing its power limits
+            if (limit == 0) Send(0x0727, (byte)(custom & ~0x40)); // stop using the limits before clearing them
             foreach (var (address, values) in ModeSettings) if (Read(address) != values[m]) Send(address, values[m]);
+            foreach (var (address, value) in limits) if (Read(address) != value) Send(address, value);
             Send(0x0751, (byte)(bits & 0x4F | ModeBits[m]));
-            if (m == 3) Send(0x0727, (byte)(custom | 0x40));
-            Thread.Sleep(300); if (LaptopMode() == m) return true;
+            if (limit > 0) Send(0x0727, (byte)(custom | 0x40));
+            Thread.Sleep(300); if (LaptopMode() == m && Watts() == limit) return true;
         }
         return false;
     }

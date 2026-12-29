@@ -12,6 +12,7 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
 - **Four modes:** Battery Saver, Quiet, Balanced and Performance.
+- **Processor watt limits:** set how much power the processor may use in each mode, on tested models with the optional service. Battery Saver starts at 25 W.
 - **Automatic battery saving:** when you unplug, it turns off processor turbo, favours efficient cores, drops the laptop screen to 60 Hz, lowers brightness and slows background apps. Your own settings come back when you plug in, even after a crash.
 - **Battery monitor:** power draw in watts and time left, based on what your laptop is really using.
 - **Graphics check:** warns you when the NVIDIA chip can't sleep, a common cause of poor battery life.
@@ -27,7 +28,7 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 
 ## What it can't do yet
 
-- **Processor and graphics power limits, and fans on untested models.** These are different on every brand. Keep your maker's app installed for them.
+- **Graphics power limits, and fans or processor limits on untested models.** These are different on every brand. Keep your maker's app installed for them.
 - **Swap graphics chips instantly.** On most laptops that is a firmware setting that needs a restart. With hybrid graphics turned on, Windows can let the NVIDIA chip sleep by itself.
 - **Temperature and power for AMD or Intel graphics.** Usage still works.
 
@@ -45,7 +46,7 @@ It installs to `GreenAnt` in your user folder and starts with Windows. The app n
 
 In Battery Saver on battery, the screen turns off after 3 minutes and the laptop sleeps after 10.
 
-## Fan, laptop mode and charge control (optional)
+## Fan, laptop mode, watt limit and charge control (optional)
 
 These need admin approval, so they are in a separate, small Windows service that you choose to add:
 
@@ -56,6 +57,7 @@ These need admin approval, so they are in a separate, small Windows service that
 - **Tested models:** AfterShock Rift 16X. On anything else it refuses to change anything.
 - It enforces minimum fan speeds as temperatures rise, and always runs at 100% at the top.
 - Changing the laptop's mode also loads your laptop maker's own fan curve for that mode. This needs the maker's app installed.
+- Watt limits can only go below the maker's own limit for each mode, never above it.
 - The laptop runs the curve itself, so the fans still respond to heat if GreenAnt or Windows stops.
 - Turning it off, stopping the service or running `uninstall-fan-control.ps1` puts your laptop's own curve back.
 
