@@ -1,12 +1,12 @@
 <img src="docs/logo.png" width="96" alt="GreenAnt logo: a green ant">
 
-# GreenAnt Control Centre
+# GreenAnt Control Centre (BETA)
 
 A free, open-source control centre for Windows gaming laptops. Full speed when you're plugged in, and far less power use when you're not.
 
 GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so nothing about you or your PC is collected or shared.
 
-> **Early version (0.2).** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
+> **Beta (0.2.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 

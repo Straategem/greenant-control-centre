@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GreenAnt</AssemblyName>
     <RootNamespace>GreenAnt</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.0-beta</Version>
     <Product>GreenAnt Control Centre</Product>
     <ApplicationIcon>ant.ico</ApplicationIcon>
     <StartupObject>GreenAnt.App</StartupObject>
