@@ -1,0 +1,100 @@
+using System.Management;
+namespace GreenAnt;
+
+/// Talks to the fan controller in Uniwill-built laptops through the firmware's own Windows interface.
+/// It can write to one place only: the 96-byte fan curve table. The laptop's firmware keeps running that
+/// curve by itself, so the fans still respond to heat if GreenAnt or Windows stops.
+sealed class FanController : IDisposable
+{
+    const int Table = 0x0F00, Size = 96, Zones = 16;
+    // Only laptops someone has tested. Add a model after checking its table layout and restore on real hardware.
+    static readonly (string Maker, string Model)[] Tested = [("AFTERSHOCK PC", "Rift 16X")];
+    readonly ManagementObject _wmi; readonly ManagementBaseObject _ask; // kept, because looking it up each time is slow
+
+    FanController(ManagementObject wmi) { _wmi = wmi; _ask = wmi.GetMethodParameters("GetSetULong"); }
+
+    public static FanController? Open(out string why)
+    {
+        why = "This laptop model hasn't been tested with GreenAnt fan control yet.";
+        using (var s = new ManagementObjectSearcher("SELECT Manufacturer,Product FROM Win32_BaseBoard"))
+        using (var r = s.Get())
+            if (!r.Cast<ManagementObject>().Any(b => Tested.Contains((((string)b["Manufacturer"]).Trim(), ((string)b["Product"]).Trim())))) return null;
+        using var q = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM AcpiTest_MULong");
+        using var found = q.Get();
+        if (found.Cast<ManagementObject>().FirstOrDefault() is not { } o) { why = "The laptop's fan interface wasn't found."; return null; }
+        var c = new FanController(o);
+        // 0x078E bit 6: supports curve tables. 0x07C6 bit 2: the table is in use.
+        if ((c.Read(0x078E) & 0x40) != 0 && (c.Read(0x07C6) & 0x04) != 0 && LooksValid(c.ReadTable())) { why = ""; return c; }
+        c.Dispose(); why = "The fan controller isn't in the state GreenAnt expects, so it was left alone."; return null;
+    }
+
+    public (int CpuTemp, int GpuTemp, int Rpm1, int Rpm2, int Pct1, int Pct2) Live() =>
+        (Read(0x043E), Read(0x044F), Rpm(Pair(0x0464)), Rpm(Pair(0x046C)), (Pair(0x075B) & 0xFF) / 2, (Pair(0x075B) >> 8) / 2);
+    static int Rpm(int pair) => (pair & 0xFF) << 8 | pair >> 8; // the controller keeps the high byte first
+
+    public byte[] ReadTable() { var t = new byte[Size]; for (int i = 0; i < Size; i += 2) { int p = Pair(Table + i); t[i] = (byte)p; t[i + 1] = (byte)(p >> 8); } return t; }
+
+    /// Writes only what differs, reads it back, and reports whether it all arrived.
+    public bool WriteTable(byte[] t, byte[]? known = null)
+    {
+        if (!LooksValid(t)) return false;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var now = attempt == 0 && known != null ? known : ReadTable(); if (now.AsSpan().SequenceEqual(t)) return true;
+            // Speeds first when they rise, so a hot laptop is never slowed part-way through.
+            foreach (int i in Enumerable.Range(0, Size).Where(i => now[i] != t[i]).OrderBy(i => IsSpeed(i) && t[i] > now[i] ? 0 : IsSpeed(i) ? 2 : 1)) Write(Table + i, t[i]);
+        }
+        return ReadTable().AsSpan().SequenceEqual(t);
+    }
+    static bool IsSpeed(int i) => i / Zones is 2 or 5;
+
+    /// Layout per fan: 16 "move up above" temperatures, 16 "move down below" temperatures, 16 speeds (0-200).
+    public static byte[] Build(int[] cpu, int[] gpu)
+    {
+        var t = new byte[Size]; Half(0, cpu); Half(48, gpu); return t;
+        void Half(int at, int[] c)
+        {
+            int n = FanCurve.Temps.Length;
+            for (int i = 0; i < Zones; i++)
+            {
+                t[at + i] = (byte)(i < n - 1 ? FanCurve.Temps[i + 1] : 255);
+                t[at + 16 + i] = (byte)(i == 0 ? 0 : i < n ? FanCurve.Temps[i] - 4 : 255); // 4 °C gap stops the fans hunting
+                t[at + 32 + i] = (byte)(c[Math.Min(i, n - 1)] * 2);
+            }
+        }
+    }
+    /// True if any whole section (temperatures or speeds of either fan) still matches ours.
+    public static bool IsMix(byte[] t, byte[] ours) { for (int at = 0; at < Size; at += Zones) if (t.AsSpan(at, Zones).SequenceEqual(ours.AsSpan(at, Zones))) return true; return false; }
+    public static bool LooksValid(byte[] t)
+    {
+        if (t.Length != Size) return false;
+        foreach (int at in new[] { 0, 48 })
+        {
+            if (t[at + 16] != 0 || t[at + 47] < 60) return false; // starts at 0 °C and ends at 30% or more
+            for (int i = 0; i < Zones; i++) if (t[at + 32 + i] > 200 || i > 0 && t[at + 32 + i] < t[at + 31 + i]) return false;
+        }
+        return true;
+    }
+
+    /// One request returns two neighbouring bytes, the first in the low half.
+    int Pair(int address) => (int)(Call((uint)address | 0x0100UL << 32) & 0xFFFF);
+    byte Read(int address) => (byte)Call((uint)address | 0x0100UL << 32);
+    void Write(int address, byte value)
+    {
+        if (address is < Table or >= Table + Size) throw new InvalidOperationException("Outside the fan table.");
+        Call((uint)address | (uint)value << 16);
+    }
+    uint Call(ulong data)
+    {
+        uint v;
+        lock (_ask)
+        {
+            _ask["Data"] = data;
+            using var r = _wmi.InvokeMethod("GetSetULong", _ask, null);
+            Thread.Sleep(7); // the controller needs about 6 ms between requests
+            v = Convert.ToUInt32(r["Return"]);
+        }
+        return v == 0xFEFEFEFE ? throw new IOException("The fan controller didn't answer.") : v;
+    }
+    public void Dispose() { _ask.Dispose(); _wmi.Dispose(); }
+}

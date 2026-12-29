@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GreenAnt</AssemblyName>
     <RootNamespace>GreenAnt</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>GreenAnt Control Centre</Product>
     <ApplicationIcon>ant.ico</ApplicationIcon>
     <StartupObject>GreenAnt.App</StartupObject>
@@ -27,6 +27,7 @@
     <Using Remove="System.Drawing" />
     <Using Remove="System.Net.Http" />
     <Resource Include="ant.ico" />
+    <Compile Include="..\shared\FanCurve.cs" />
     <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>
 </Project>

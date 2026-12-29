@@ -1,6 +1,7 @@
 bin/
 obj/
 out/
+out-service/
 data/
 *.user
 .vs/

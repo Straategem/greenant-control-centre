@@ -32,7 +32,10 @@ sealed class Metrics
     }
     static double Pct(double v) => Math.Clamp(v, 0, 100);
 
-    static List<(string Name, double Value)> Values(nint counter)
+    public static nint Open() => PdhOpenQuery(null, 0, out var q) == 0 ? q : 0;
+    public static nint Add(nint q, string path) => PdhAddEnglishCounter(q, path, 0, out var c) == 0 ? c : 0;
+    public static void Collect(nint q) => PdhCollectQueryData(q);
+    public static List<(string Name, double Value)> Values(nint counter)
     {
         var list = new List<(string, double)>(); uint size = 0, count = 0;
         if (counter == 0 || PdhGetFormattedCounterArray(counter, 0x200, ref size, ref count, 0) != 0x800007D2 || size == 0) return list;

@@ -7,7 +7,7 @@ sealed class LaptopButton : IDisposable
 {
     readonly FileSystemWatcher? _watch; readonly string? _file;
     public string? Name { get; private set; }
-    int _last;
+    int _last = -1;
     public event Action<Mode?>? Pressed;
 
     public LaptopButton()
@@ -27,20 +27,20 @@ sealed class LaptopButton : IDisposable
     void Check()
     {
         Thread.Sleep(150); // let the other program finish writing
-        int m = Read(); if (m == 0 || m == _last) return;
+        int m = Read(); if (m < 0 || m == _last) return;
         _last = m; Name = Label(m);
-        Pressed?.Invoke(m switch { 1 => Mode.Balanced, 2 => Mode.Quiet, 3 => Mode.Performance, _ => null });
+        Pressed?.Invoke(m switch { 0 => Mode.Balanced, 1 => Mode.Quiet, 2 => Mode.Performance, _ => null });
     }
-    static string? Label(int m) => m switch { 1 => "Gaming", 2 => "Office", 3 => "Turbo", 4 => "Custom", _ => null };
+    static string? Label(int m) => m switch { 0 => "Gaming", 1 => "Office", 2 => "Turbo", 3 => "Custom", _ => null };
     int Read()
     {
         try
         {
             using var s = new FileStream(_file!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var d = JsonDocument.Parse(s);
-            return d.RootElement.TryGetProperty("OperatingMode", out var v) && v.TryGetInt32(out int m) ? m : 0;
+            return d.RootElement.TryGetProperty("OperatingMode", out var v) && v.TryGetInt32(out int m) ? m : -1;
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return 0; }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return -1; }
     }
     public void Dispose() => _watch?.Dispose();
 }

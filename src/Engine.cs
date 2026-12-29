@@ -3,17 +3,19 @@ namespace GreenAnt;
 
 enum Mode { Saver, Quiet, Balanced, Performance }
 
+sealed record LightChoice(string Colour, int Brightness);
+
 sealed class Settings
 {
     public Mode? Selected { get; set; }
+    public string Theme { get; set; } = "";              // "Light", "Dark", or empty to follow Windows
     public bool AutoSaver { get; set; } = true;
     public bool FollowButton { get; set; } = true;
     public bool LowerRefresh { get; set; } = true;
     public bool CalmBackgroundApps { get; set; } = true;
     public bool KeepBatteryHistory { get; set; }          // off unless the user turns it on; stays on this PC
     public int BatteryBrightness { get; set; } = 40;
-    public string LightColour { get; set; } = "#34D17B";
-    public int LightBrightness { get; set; } = 60;
+    public Dictionary<string, LightChoice> Lights { get; set; } = [];  // your colour for each device
     public string[] BackgroundApps { get; set; } = ["EpicGamesLauncher", "EpicWebHelper", "EOSOverlayRenderer-Win64-Shipping", "steamwebhelper", "GalaxyClient", "EADesktop", "Battle.net", "OneDrive", "OneDrive.Sync.Service", "AdskAccessUIHost", "AdskIdentityManager", "iCloudHome"];
     // What to put back afterwards. On disk, so a crash or restart can't lose it.
     public bool SaverActive { get; set; }
@@ -23,9 +25,9 @@ sealed class Settings
 
     public void Clean()
     {
-        BatteryBrightness = Math.Clamp(BatteryBrightness, 10, 100); LightBrightness = Math.Clamp(LightBrightness, 0, 100);
+        BatteryBrightness = Math.Clamp(BatteryBrightness, 10, 100);
         if (!Guid.TryParse(SavedPlan, out _)) SavedPlan = Hardware.BalancedPlan;
-        if (!System.Text.RegularExpressions.Regex.IsMatch(LightColour ?? "", "^#[0-9A-Fa-f]{6}$")) LightColour = "#34D17B";
+        Lights = (Lights ?? []).Where(l => l.Value != null && System.Text.RegularExpressions.Regex.IsMatch(l.Value.Colour ?? "", "^#[0-9A-Fa-f]{6}$")).Take(64).ToDictionary(l => l.Key, l => l.Value with { Brightness = Math.Clamp(l.Value.Brightness, 0, 100) });
         if (Selected is { } m && !Enum.IsDefined(m)) Selected = null;
         BackgroundApps ??= [];
     }
@@ -38,6 +40,7 @@ sealed class Engine
     bool? _onAc; bool _override; Mode? _applied;
     public Settings S { get; } = new();
     public string LastAction { get; private set; } = "";
+    public string HistoryFile => Path.Combine(_dir, "battery-history.csv");
     public Mode Current { get { lock (_lock) return _applied ?? S.Selected ?? Mode.Balanced; } }
 
     public Engine()
@@ -105,7 +108,7 @@ sealed class Engine
     public void LogBattery(Hardware.Battery b, Hardware.Graphics g)
     {
         if (!S.KeepBatteryHistory || b.OnAc) return;
-        var f = Path.Combine(_dir, "battery-history.csv");
+        var f = HistoryFile;
         if (!File.Exists(f)) File.WriteAllText(f, "time,percent,watts,remaining_wh,mode,intel_present,nvidia_asleep\n");
         File.AppendAllText(f, FormattableString.Invariant($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{b.Percent},{b.Watts:0.0},{b.RemainingWh:0.0},{Current},{g.IntelPresent},{g.NvidiaAsleep}\n"));
     }

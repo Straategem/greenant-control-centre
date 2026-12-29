@@ -9,24 +9,17 @@ namespace GreenAnt;
 
 public partial class MainWindow : Window
 {
-    static readonly string[] Colours = ["#34D17B", "#2FB8FF", "#7A5CFF", "#FF4FA3", "#FF3B30", "#FF9F1A", "#FFE14D", "#FFFFFF"];
-    readonly Engine _e = new(); readonly Metrics _m = new(); readonly Lighting _lights = new(); readonly LaptopButton _button = new();
+    readonly Engine _e = new(); readonly Metrics _m = new(); readonly LaptopButton _button = new();
     readonly DispatcherTimer _timer = new(); readonly System.Windows.Forms.NotifyIcon? _tray; readonly Queue<double> _watts = new();
     readonly bool _ready; bool _busy, _exit, _again, _painting, _onAc = true; DateTime _lastLog;
 
     public MainWindow(bool preview)
     {
         InitializeComponent();
-        foreach (var d in new[] { GpuDial, CpuDial, RamDial, DiskDial }) { d.Track = (Brush)FindResource("Line"); d.Ink = (Brush)FindResource("Ink"); d.Fill = (Brush)FindResource("Green"); d.Hot = (Brush)FindResource("Amber"); }
         AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton;
-        BrightSlider.Value = _e.S.BatteryBrightness; LightSlider.Value = _e.S.LightBrightness; ShowBright();
-        foreach (var c in Colours)
-        {
-            var b = new Button { Width = 34, Height = 34, Margin = new Thickness(0, 0, 8, 8), Background = (Brush)new BrushConverter().ConvertFromString(c)!, BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(2), Tag = c, Cursor = System.Windows.Input.Cursors.Hand };
-            System.Windows.Automation.AutomationProperties.SetName(b, "Set lights to " + c); b.Click += (_, _) => { _e.S.LightColour = c; _e.Save(); PaintLights(); }; Swatches.Children.Add(b);
-        }
-        _ready = true;
-        Loaded += async (_, _) => await FindLights();
+        BrightSlider.Value = _e.S.BatteryBrightness; ShowBright();
+        UseTheme(Light); Curve.Edited += CurveEdited; Picker.Picked += ColourPicked; ShowCurve();
+        _ready = true; StartLights();
         if (preview) return;
         using var img = Application.GetResourceStream(new Uri("pack://application:,,,/ant.ico")).Stream;
         _tray = new() { Icon = new System.Drawing.Icon(img), Visible = true, Text = "GreenAnt", ContextMenuStrip = new() };
@@ -34,7 +27,7 @@ public partial class MainWindow : Window
         _tray.ContextMenuStrip.Items.Add("Exit and restore normal settings", null, (_, _) => Quit());
         _tray.DoubleClick += (_, _) => Reveal();
         _button.Pressed += m => Dispatcher.BeginInvoke(() => { if (m is { } x && _e.S.FollowButton && _onAc) Pick(x); else Refresh(); });
-        SystemEvents.PowerModeChanged += (_, a) => { if (a.Mode != PowerModes.Suspend) Dispatcher.BeginInvoke(() => { _watts.Clear(); Refresh(); }); };
+        SystemEvents.PowerModeChanged += (_, a) => { if (a.Mode != PowerModes.Suspend) Dispatcher.BeginInvoke(() => { _watts.Clear(); Refresh(); SendAll(); }); };
         SystemEvents.SessionEnding += (_, _) => _e.Save();
         IsVisibleChanged += (_, _) => Pace(); StateChanged += (_, _) => Pace();
         _timer.Tick += (_, _) => Refresh(); Pace(); _timer.Start(); Refresh();
@@ -66,17 +59,18 @@ public partial class MainWindow : Window
         if (act && !b.OnAc && DateTime.Now - _lastLog > TimeSpan.FromSeconds(60)) { _e.LogBattery(b, g); _lastLog = DateTime.Now; }
         double w = _watts.Count == 0 ? 0 : _watts.Average();
         if (b.OnAc || w == 0) { BatBig.Text = $"{b.Percent}%"; BatNote.Text = b.OnAc ? "Plugged in" : "On battery, measuring power use…"; }
-        else { var t = TimeSpan.FromHours(b.RemainingWh / w); BatBig.Text = $"{(int)t.TotalHours} h {t.Minutes:00} min left"; BatNote.Text = $"{b.Percent}% charge, using {w:0.0} W. A full charge would last about {b.FullWh / w:0.0} hours at this rate."; }
+        else { var t = TimeSpan.FromHours(b.RemainingWh / w); BatBig.Text = $"{(int)t.TotalHours}h {t.Minutes:00}m left"; BatNote.Text = $"{b.Percent}% charged, using {w:0.0} W. A full charge lasts about {b.FullWh / w:0.0} hours."; }
         if (_tray != null) _tray.Text = $"GreenAnt: {_e.Current}, {b.Percent}%" + (b.OnAc ? "" : $", {w:0} W");
         var btns = new[] { M0, M1, M2, M3 }; _painting = true; for (int i = 0; i < 4; i++) btns[i].IsChecked = (int)_e.Current == i; _painting = false;
         Last.Text = _e.LastAction;
         ButtonNote.Text = _button.Name == null ? "No supported performance button found on this laptop." : $"Laptop button is set to: {_button.Name}"; ButtonBox.IsEnabled = _button.Name != null;
-        if (s == null) return;
-        CpuDial.Set(s.Cpu); GpuDial.Set(s.Gpu); RamDial.Set(100 * s.RamUsedGb / s.RamTotalGb); DiskDial.Set(100 * (1 - s.DriveFreeGb / s.DriveTotalGb));
-        CpuNote.Text = $"{Environment.ProcessorCount} threads"; RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} GB free of {s.DriveTotalGb:0} GB\n{s.Disk:0}% busy";
+        if (s == null) return; await RefreshPage();
+        double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); History.Add(s.Cpu, s.Gpu);  
+        foreach (var (bar, val, v) in new[] { (GpuBar, GpuVal, s.Gpu), (CpuBar, CpuVal, s.Cpu), (RamBar, RamVal, ram), (DiskBar, DiskVal, used) }) { bar.Set(v); val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }
+        CpuNote.Text = $"{Environment.ProcessorCount} threads"; RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} GB free\n{s.Disk:0}% busy";
         var bits = new List<string>(); if (s.GpuTemp is { } c) bits.Add($"{c} °C"); if (s.GpuWatts is { } gw) bits.Add($"{gw:0} W");
-        GpuNote.Text = string.Join(", ", bits) + (s.VramUsedGb is { } v ? $"\n{v:0.0} of {s.VramTotalGb:0} GB video memory" : g.NvidiaPresent ? (g.NvidiaAsleep ? "NVIDIA asleep" : "NVIDIA details paused to save power") : "");
-        bool nvScreen = p?.Adapter.Contains("NVIDIA") ?? false; GfxTitle.Foreground = (Brush)FindResource(g.NvidiaPresent && (!g.IntelPresent || nvScreen) ? "Amber" : "Ink");
+        GpuNote.Text = string.Join(", ", bits) + (s.VramUsedGb is { } v2 ? $"\n{v2:0.0} of {s.VramTotalGb:0} GB video memory" : g.NvidiaAsleep ? "NVIDIA is asleep" : g.NvidiaPresent ? "Details paused to save power" : "");
+        bool nvScreen = p?.Adapter.Contains("NVIDIA") ?? false; GfxTitle.SetResourceReference(ForegroundProperty, g.NvidiaPresent && (!g.IntelPresent || nvScreen) ? "Amber" : "Ink");
         string screen = p == null ? "Laptop screen is off or closed." : $"Laptop screen: {hz} Hz, brightness {bright}%.";
         (GfxTitle.Text, GfxNote.Text) = (g.IntelPresent, g.NvidiaPresent) switch
         {
@@ -98,13 +92,4 @@ public partial class MainWindow : Window
     void ShowBright() => BrightText.Text = $"Brightness limit in Battery Saver: {BrightSlider.Value:0}%";
     async void BrightChanged(object o, RoutedPropertyChangedEventArgs<double> a) { if (!_ready) return; ShowBright(); _e.S.BatteryBrightness = (int)BrightSlider.Value; await Task.Run(_e.ApplyOptions); }
 
-    public async Task FindLights()
-    {
-        try { await _lights.FindAsync(); } catch (Exception x) { LightNote.Text = "Windows couldn't list your lights: " + x.Message; return; }
-        if (_lights.Names.Count == 0) { LightNote.Text = "No lights that support Windows Dynamic Lighting were found."; return; }
-        LightNote.Text = string.Join(", ", _lights.Names) + ". Windows lets GreenAnt colour these while this window is in front."; LightPanel.Visibility = Visibility.Visible; MarkSwatch();
-    }
-    void MarkSwatch() { foreach (Button b in Swatches.Children) b.BorderBrush = (string)b.Tag == _e.S.LightColour ? (Brush)FindResource("Ink") : Brushes.Transparent; }
-    void PaintLights() { MarkSwatch(); var c = (Color)ColorConverter.ConvertFromString(_e.S.LightColour); try { _lights.Set(c.R, c.G, c.B, _e.S.LightBrightness / 100.0); } catch (Exception x) { LightNote.Text = "The lights didn't accept that: " + x.Message; } }
-    void LightChanged(object o, RoutedPropertyChangedEventArgs<double> a) { if (!_ready) return; _e.S.LightBrightness = (int)LightSlider.Value; _e.Save(); PaintLights(); }
 }

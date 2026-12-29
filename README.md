@@ -1,10 +1,12 @@
+<img src="docs/logo.png" width="96" alt="GreenAnt logo: a green ant">
+
 # GreenAnt Control Centre
 
 A free, open-source control centre for Windows gaming laptops. Full speed when you're plugged in, and far less power use when you're not.
 
 GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so nothing about you or your PC is collected or shared.
 
-> **Early version (0.1).** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
+> **Early version (0.2).** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 
@@ -13,12 +15,16 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Automatic battery saving:** when you unplug, it turns off processor turbo, favours efficient cores, drops the laptop screen to 60 Hz, lowers brightness and slows background apps. Your own settings come back when you plug in, even after a crash.
 - **Battery monitor:** power draw in watts and time left, based on what your laptop is really using.
 - **Graphics check:** warns you when the NVIDIA chip can't sleep, a common cause of poor battery life.
-- **RGB lighting:** colour and brightness for any keyboard, mouse or laptop that supports Windows Dynamic Lighting.
+- **What's keeping NVIDIA awake:** lists the programs using the NVIDIA chip.
+- **Battery report:** compares your real power use in different set-ups, if you turn on battery history.
+- **RGB lighting:** finds your lights by itself and sets each one separately with a colour picker. Works with devices that support Windows Dynamic Lighting, and with the ITE keyboard and light bar controllers built into some Uniwill/Tongfang laptops.
+- **Custom fan curves (optional, tested models only):** drag the points to set your own curve. See below.
+- **Light and dark modes.**
 - **Performance button:** follows the button on some Uniwill/Tongfang-built laptops (sold by AfterShock, XMG, Eluktronics and others) when the maker's software is installed.
 
 ## What it can't do yet
 
-- **Fan curves, power limits, and built-in lights that don't support Dynamic Lighting.** These are different on every brand. Keep your maker's app installed for them.
+- **Processor and graphics power limits, and fans on untested models.** These are different on every brand. Keep your maker's app installed for them.
 - **Swap graphics chips instantly.** On most laptops that is a firmware setting that needs a restart. With hybrid graphics turned on, Windows can let the NVIDIA chip sleep by itself.
 - **Temperature and power for AMD or Intel graphics.** Usage still works.
 
@@ -32,9 +38,24 @@ cd greenant-control-centre
 .\install.ps1
 ```
 
-It installs to `GreenAnt` in your user folder and starts with Windows. It never asks for admin rights. To remove it, choose **Exit and restore normal settings** from its tray icon, then run `uninstall.ps1` from that folder.
+It installs to `GreenAnt` in your user folder and starts with Windows. The app never asks for admin rights. To remove it, choose **Exit and restore normal settings** from its tray icon, then run `uninstall.ps1` from that folder.
 
 In Battery Saver on battery, the screen turns off after 3 minutes and the laptop sleeps after 10.
+
+## Fan control (optional)
+
+Fan control needs admin approval, so it is a separate, small Windows service that you choose to add:
+
+```powershell
+.\install-fan-control.ps1
+```
+
+- **Tested models:** AfterShock Rift 16X. On anything else it refuses to touch the fans.
+- It enforces minimum fan speeds as temperatures rise, and always runs at 100% at the top.
+- The laptop runs the curve itself, so the fans still respond to heat if GreenAnt or Windows stops.
+- Turning it off, stopping the service or running `uninstall-fan-control.ps1` puts your laptop's own curve back.
+
+Fan control changes how your laptop cools itself. Use it at your own risk and keep an eye on temperatures.
 
 ## Privacy and security
 
@@ -42,6 +63,6 @@ See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md). To check for networ
 
 ## Contributing
 
-Support for more laptops is the most useful thing you can add. Please open an issue with your model and what works. Pull requests must not add network access, admin rights, or code taken from a manufacturer's software.
+Support for more laptops is the most useful thing you can add. Please open an issue with your model and what works. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
 
 GreenAnt is an independent project, not connected to or endorsed by any laptop maker. Brand names belong to their owners. Released under the [MIT licence](LICENSE).
