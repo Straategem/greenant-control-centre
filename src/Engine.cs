@@ -19,6 +19,8 @@ sealed class Settings
     public int HealthWarned { get; set; }                 // battery health level already warned about
     public int BatteryBrightness { get; set; } = 40;
     public Dictionary<string, LightChoice> Lights { get; set; } = [];  // your colour for each device
+    public const int MaxProfiles = 32;
+    public Dictionary<string, Dictionary<string, LightChoice>> LightProfiles { get; set; } = [];  // saved sets of the above, by name
     public string[] BackgroundApps { get; set; } = ["EpicGamesLauncher", "EpicWebHelper", "EOSOverlayRenderer-Win64-Shipping", "steamwebhelper", "GalaxyClient", "EADesktop", "Battle.net", "OneDrive", "OneDrive.Sync.Service", "AdskAccessUIHost", "AdskIdentityManager", "iCloudHome"];
     // What to put back afterwards. On disk, so a crash or restart can't lose it.
     public bool SaverActive { get; set; }
@@ -26,11 +28,13 @@ sealed class Settings
     public int SavedRefresh { get; set; }
     public int SavedBrightness { get; set; } = -1;
 
+    static Dictionary<string, LightChoice> CleanLights(Dictionary<string, LightChoice>? lights) => (lights ?? []).Where(l => l.Value != null && System.Text.RegularExpressions.Regex.IsMatch(l.Value.Colour ?? "", "^#[0-9A-Fa-f]{6}$")).Take(64).ToDictionary(l => l.Key, l => l.Value with { Brightness = Math.Clamp(l.Value.Brightness, 0, 100) });
     public void Clean()
     {
         BatteryBrightness = Math.Clamp(BatteryBrightness, 10, 100);
         if (!Guid.TryParse(SavedPlan, out _)) SavedPlan = Hardware.BalancedPlan;
-        Lights = (Lights ?? []).Where(l => l.Value != null && System.Text.RegularExpressions.Regex.IsMatch(l.Value.Colour ?? "", "^#[0-9A-Fa-f]{6}$")).Take(64).ToDictionary(l => l.Key, l => l.Value with { Brightness = Math.Clamp(l.Value.Brightness, 0, 100) });
+        Lights = CleanLights(Lights);
+        LightProfiles = (LightProfiles ?? []).Where(p => p.Key.Trim().Length is > 0 and <= 40).Select(p => (p.Key, Value: CleanLights(p.Value))).Where(p => p.Value.Count > 0).Take(MaxProfiles).ToDictionary(p => p.Key, p => p.Value);
         if (Selected is { } m && !Enum.IsDefined(m)) Selected = null;
         BackgroundApps ??= [];
     }

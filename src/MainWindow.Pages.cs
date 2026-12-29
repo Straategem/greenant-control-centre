@@ -91,7 +91,7 @@ public partial class MainWindow
             var item = new ListBoxItem { Content = row, Tag = l }; System.Windows.Automation.AutomationProperties.SetName(item, l.Name); LightList.Items.Add(item);
         }
         LightNote.Text = all.Count == 0 ? "No supported lights found. GreenAnt works with anything that supports Windows Dynamic Lighting, and some built-in laptop lights." : "New devices appear here when you plug them in.";
-        LightList.SelectedIndex = all.Count == 0 ? -1 : Math.Max(0, all.FindIndex(l => l.Id == was));
+        LightList.SelectedIndex = all.Count == 0 ? -1 : Math.Max(0, all.FindIndex(l => l.Id == was)); ListProfiles();
     }
     void LightPicked(object o, SelectionChangedEventArgs a) => ShowPicked();
     void ShowPicked()
@@ -101,7 +101,7 @@ public partial class MainWindow
         PickName.Text = l.Name; PickNote.Text = l.NeedsFocus ? "Your colour is also saved in Windows' own lighting settings, so it stays when GreenAnt isn't in front." : "If your laptop maker's app changes these lights, pick your colour again.";
     }
     void ShowColour(LightChoice c) { Hex.Text = c.Colour; Swatch.Background = new SolidColorBrush(Parse(c.Colour)); LightBright.Text = $"Brightness: {c.Brightness}%"; if (LightList.SelectedItem is ListBoxItem { Content: DockPanel d } && d.Children[0] is Border dot && _e.S.Lights.ContainsKey(Picked!.Id)) dot.Background = Swatch.Background; }
-    void Use(Light l, LightChoice c, bool done) { _e.S.Lights[l.Id] = c; Send(l, done); if (done) _e.Save(); }
+    void Use(Light l, LightChoice c, bool done) { _e.S.Lights[l.Id] = c; Send(l, done); if (done) { _e.Save(); ListProfiles(); } }
     void ColourPicked(Color x, bool done) { if (Picked is not { } l) return; var c = Choice(l) with { Colour = $"#{x.R:X2}{x.G:X2}{x.B:X2}" }; Use(l, c, done); ShowColour(c); }
     void LightChanged(object o, RoutedPropertyChangedEventArgs<double> a) { if (!_ready || _painting || Picked is not { } l) return; var c = Choice(l) with { Brightness = (int)LightSlider.Value }; Use(l, c, true); ShowColour(c); }
     void HexKey(object o, KeyEventArgs a) { if (a.Key == Key.Enter) HexUse(); }

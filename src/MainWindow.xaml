@@ -71,8 +71,14 @@
             </DockPanel></DockPanel></Border>
         </DockPanel></TabItem>
         <TabItem Header="Lighting" Visibility="Collapsed"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition Height="12"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Border Style="{StaticResource CardBox}"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Your lights" Style="{StaticResource H}"/><TextBlock x:Name="LightNote" DockPanel.Dock="Bottom" Style="{StaticResource Note}" Text="Looking for lights…"/>
             <ListBox x:Name="LightList" Background="Transparent" BorderThickness="0" SelectionChanged="LightPicked" AutomationProperties.Name="Your lights" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/></DockPanel></Border>
+          <Border Grid.Row="2" Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="Lighting profiles" Style="{StaticResource H}"/>
+            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="ProfileList" Focusable="False"/></ScrollViewer>
+            <DockPanel Margin="0,4,0,0"><Button Content="Save" DockPanel.Dock="Right" Margin="6,0,0,0" Click="ProfileSave"/>
+              <TextBox x:Name="ProfileName" MaxLength="40" Padding="8,6" VerticalContentAlignment="Center" Background="{DynamicResource Bg}" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" BorderBrush="{DynamicResource Line}" AutomationProperties.Name="Profile name" KeyDown="ProfileKey"/></DockPanel>
+            <TextBlock x:Name="ProfileNote" Style="{StaticResource Note}" Margin="0,8,0,0" Text="Saves the colour and brightness of all your lights. Use the same name again to update a profile."/></StackPanel></Border></Grid>
           <Border Grid.Column="2" Style="{StaticResource CardBox}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PickPanel" Visibility="Collapsed">
             <TextBlock x:Name="PickName" Style="{StaticResource H}"/><TextBlock x:Name="PickNote" Style="{StaticResource Note}" Margin="0,0,0,12"/>
             <g:ColorPicker x:Name="Picker" Height="260" AutomationProperties.Name="Colour picker"/>
