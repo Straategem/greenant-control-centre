@@ -16,11 +16,13 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Battery monitor:** power draw in watts and time left, based on what your laptop is really using.
 - **Graphics check:** warns you when the NVIDIA chip can't sleep, a common cause of poor battery life.
 - **What's keeping NVIDIA awake:** lists the programs using the NVIDIA chip.
+- **Battery health:** shows how much charge your battery holds compared with new, and warns you once when it drops below 80%, and again below 60%.
+- **Battery care:** a charge reminder at 20% and tips on any laptop. On tested models with the optional service, also a charge limit with three levels and a one-time full charge.
 - **Battery report:** compares your real power use in different set-ups, if you turn on battery history.
 - **RGB lighting:** finds your lights by itself and sets each one separately with a colour picker. Works with devices that support Windows Dynamic Lighting, and with the ITE keyboard and light bar controllers built into some Uniwill/Tongfang laptops.
 - **Custom fan curves (optional, tested models only):** drag the points to set your own curve. See below.
 - **Light and dark modes.**
-- **Performance button:** follows the button on some Uniwill/Tongfang-built laptops (sold by AfterShock, XMG, Eluktronics and others) when the maker's software is installed.
+- **Performance button:** follows the button, and on tested models with the optional service also sets the laptop's own mode and the button's light. Works on some Uniwill/Tongfang-built laptops (sold by AfterShock, XMG, Eluktronics and others) when the maker's software is installed.
 
 ## What it can't do yet
 
@@ -42,16 +44,17 @@ It installs to `GreenAnt` in your user folder and starts with Windows. The app n
 
 In Battery Saver on battery, the screen turns off after 3 minutes and the laptop sleeps after 10.
 
-## Fan control (optional)
+## Fan, laptop mode and charge control (optional)
 
-Fan control needs admin approval, so it is a separate, small Windows service that you choose to add:
+These need admin approval, so they are in a separate, small Windows service that you choose to add:
 
 ```powershell
 .\install-fan-control.ps1
 ```
 
-- **Tested models:** AfterShock Rift 16X. On anything else it refuses to touch the fans.
+- **Tested models:** AfterShock Rift 16X. On anything else it refuses to change anything.
 - It enforces minimum fan speeds as temperatures rise, and always runs at 100% at the top.
+- Changing the laptop's mode also loads your laptop maker's own fan curve for that mode. This needs the maker's app installed.
 - The laptop runs the curve itself, so the fans still respond to heat if GreenAnt or Windows stops.
 - Turning it off, stopping the service or running `uninstall-fan-control.ps1` puts your laptop's own curve back.
 

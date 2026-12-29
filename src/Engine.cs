@@ -14,6 +14,9 @@ sealed class Settings
     public bool LowerRefresh { get; set; } = true;
     public bool CalmBackgroundApps { get; set; } = true;
     public bool KeepBatteryHistory { get; set; }          // off unless the user turns it on; stays on this PC
+    public int CareAfterFullCharge { get; set; } = -1;    // battery care to go back to after "charge fully once"
+    public bool ChargeReminder { get; set; } = true;
+    public int HealthWarned { get; set; }                 // battery health level already warned about
     public int BatteryBrightness { get; set; } = 40;
     public Dictionary<string, LightChoice> Lights { get; set; } = [];  // your colour for each device
     public string[] BackgroundApps { get; set; } = ["EpicGamesLauncher", "EpicWebHelper", "EOSOverlayRenderer-Win64-Shipping", "steamwebhelper", "GalaxyClient", "EADesktop", "Battle.net", "OneDrive", "OneDrive.Sync.Service", "AdskAccessUIHost", "AdskIdentityManager", "iCloudHome"];

@@ -30,21 +30,49 @@ sealed class FanKeeper : IDisposable
             lock (_lock) { _s.Cpu = FanCurve.MakeSafe(r.Cpu, FanCurve.CpuFloor); _s.Gpu = FanCurve.MakeSafe(r.Gpu, FanCurve.GpuFloor); _s.Enabled = r.Enabled; _message = ""; _retakes.Clear(); Save(); _again = _busy; _changed = true; }
             _wake.Set();
         }
+        if (r.Cmd == "mode" && r.Mode is >= 0 and <= 3)
+        {
+            // Without the matching fan curve a fast mode could run on slow fans, so it's all or nothing.
+            if (MakerCurves.For(r.Mode) == null) lock (_lock) _message = "Your laptop maker's fan settings for that mode weren't found, so its mode wasn't changed.";
+            else Guard(() => { if (_fan.SetLaptopMode(r.Mode)) { lock (_lock) _message = ""; _stock = r.Mode; _wake.Set(); } else lock (_lock) _message = "The laptop didn't accept that mode."; });
+        }
+        if (r.Cmd == "care" && r.Mode is >= 0 and <= 2) Guard(() => { bool ok = _fan.SetChargeCare(r.Mode); lock (_lock) _message = ok ? "" : "The laptop didn't accept that battery care setting."; });
+        int mode = -1, care = -1; Guard(() => { mode = _fan.LaptopMode(); care = _fan.ChargeCare(); });
         var l = default((int CpuTemp, int GpuTemp, int Rpm1, int Rpm2, int Pct1, int Pct2)); Guard(() => l = _fan.Live());
-        lock (_lock) return new(true, _changed && _message == "" ? "Changing the fan curve. This can take half a minute." : _message, _s.Enabled, _applied && !_changed, l.CpuTemp, l.GpuTemp, l.Rpm1, l.Rpm2, l.Pct1, l.Pct2, _s.Cpu, _s.Gpu);
+        lock (_lock) return new(true, _changed && _message == "" ? "Changing the fan curve. This can take half a minute." : _message, _s.Enabled, _applied && !_changed, l.CpuTemp, l.GpuTemp, l.Rpm1, l.Rpm2, l.Pct1, l.Pct2, _s.Cpu, _s.Gpu, mode, care);
     }
     void Work()
     {
         while (!_stop)
         {
+            if (_stock >= 0) 
+            {
+                int m = _stock; bool done = false; for (int t = 0; t < 3 && !done && _stock == m && !_stop; t++) Guard(() => done = Stock(m));
+                if (_stock == m) { _stock = -1; if (!done && !_stop) lock (_lock) _message = "The laptop's fan curve for this mode couldn't be loaded. Press the performance button to reset it."; }
+                continue;
+            }
             bool change, want; lock (_lock) { change = _busy = _changed; _again = false; want = _s.Enabled; }
             Guard(() => { if (!want) { if (change) GiveBack(); } else if (change) Apply(); else if (!_fan!.ReadTable().AsSpan().SequenceEqual(_s.Ours)) Retake(); });
             // Finished, unless another request arrived meanwhile
             lock (_lock) { _busy = false; if (change && !_again) _changed = false; }
-            if (!_changed) _wake.WaitOne(10_000);
+            if (!_changed && _stock < 0) _wake.WaitOne(10_000);
         }
     }
-    bool _busy, _again;
+    bool _busy, _again; volatile int _stock = -1; // a laptop mode whose own fan curve still has to be loaded
+
+    /// Loads the fan curve that belongs to the laptop's mode. With a custom curve on, it only becomes the one to go back to.
+    bool Stock(int mode)
+    {
+        if (MakerCurves.For(mode) is not { } t) return false;
+        lock (_lock)
+        {
+            if (_s.Enabled) { if (_s.Original != null) { _s.Original = t; Save(); } return true; }
+            _s.Original = _s.Ours = t; _s.Writing = true; Save();
+        }
+        if (!_fan!.WriteTable(t, null, () => _stock != mode || _stop)) return false;
+        lock (_lock) { _s.Original = _s.Ours = null; _s.Writing = false; _message = ""; Save(); }
+        return true;
+    }
 
     /// The maker's app writes its own curve when you change mode. Remember that one, then put yours back.
     void Retake()

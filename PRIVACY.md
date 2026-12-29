@@ -5,6 +5,7 @@ GreenAnt collects nothing and sends nothing.
 - It contains no network code: no telemetry, crash reports, update checks or accounts.
 - Your settings are stored in `data\settings.json` beside the app, on your PC only.
 - Battery history is **off** unless you turn it on. It is saved to `data\battery-history.csv`, on your PC only. It holds the time, battery level, power draw, mode and graphics state.
+- Battery health is read from the battery when needed. Only the last warning level is saved, in your settings.
 - Colours you choose for Windows Dynamic Lighting devices are also saved in Windows' own lighting settings.
 - The optional fan service stores your fan curve and the laptop's original curve in its own folder under Program Files. It has no network code.
 - Uninstalling leaves that folder for you to delete.

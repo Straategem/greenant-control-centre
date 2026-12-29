@@ -25,14 +25,22 @@
           <Border Style="{StaticResource CardBox}" Margin="6,0"><StackPanel><TextBlock Text="Windows drive" Style="{StaticResource Note}"/><TextBlock x:Name="DiskVal" Style="{StaticResource Big}" FontSize="40" Margin="-2,2,0,4"/><g:Bar x:Name="DiskBar" Height="12" Fill="{DynamicResource Green}" Track="{DynamicResource Line}"/><TextBlock x:Name="DiskNote" Style="{StaticResource Note}" FontSize="13" Margin="0,8,0,0" MinHeight="36"/></StackPanel></Border>
         </UniformGrid>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.45*"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <Border Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="Battery" Style="{StaticResource Note}"/><TextBlock x:Name="BatBig" Style="{StaticResource Big}" FontSize="52" Margin="-3,0,0,0"/><TextBlock x:Name="BatNote" Style="{StaticResource Note}"/>
+          <Border Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="Battery" Style="{StaticResource Note}"/><TextBlock x:Name="BatBig" Style="{StaticResource Big}" FontSize="52" Margin="-3,0,0,0"/><TextBlock x:Name="BatNote" Style="{StaticResource Note}"/><TextBlock x:Name="HealthWarn" Foreground="{DynamicResource Amber}" Margin="0,8,0,0" Visibility="Collapsed"/>
             <g:Spark x:Name="History" Height="96" Margin="0,18,0,8" AutomationProperties.Name="Recent processor and graphics use"/>
             <StackPanel Orientation="Horizontal"><Rectangle Width="14" Height="3" Fill="{DynamicResource Green}" Margin="0,2,7,0"/><TextBlock Text="Processor use" Style="{StaticResource Note}" FontSize="12"/><Rectangle Width="14" Height="3" Fill="{DynamicResource Dim}" Margin="18,2,7,0"/><TextBlock Text="Graphics use" Style="{StaticResource Note}" FontSize="12"/></StackPanel></StackPanel></Border>
           <Border Grid.Column="2" Style="{StaticResource CardBox}"><StackPanel><TextBlock x:Name="GfxTitle" Style="{StaticResource H}"/><TextBlock x:Name="GfxNote" Style="{StaticResource Note}"/><Border Height="1" Background="{DynamicResource Line}" Margin="0,16,0,10"/>
-            <CheckBox x:Name="ButtonBox" Content="Follow the performance button" Checked="OptionClick" Unchecked="OptionClick"/><TextBlock x:Name="ButtonNote" Style="{StaticResource Note}"/></StackPanel></Border></Grid>
+            <CheckBox x:Name="ButtonBox" Content="Link with the performance button" Checked="OptionClick" Unchecked="OptionClick"/><TextBlock x:Name="ButtonNote" Style="{StaticResource Note}"/></StackPanel></Border></Grid>
       </StackPanel></ScrollViewer></TabItem>
         <TabItem Header="Battery" Visibility="Collapsed"><ScrollViewer VerticalScrollBarVisibility="Auto"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel>
+            <Border Style="{StaticResource CardBox}" Margin="0,0,0,12"><StackPanel><TextBlock Text="Battery health" Style="{StaticResource H}" Margin="0"/><TextBlock x:Name="HealthBig" Style="{StaticResource Big}" FontSize="44" Margin="-2,0,0,2"/><g:Bar x:Name="HealthBar" Height="12" Track="{DynamicResource Line}"/><TextBlock x:Name="HealthNote" Style="{StaticResource Note}" Margin="0,8,0,0"/></StackPanel></Border>
+            <Border Style="{StaticResource CardBox}" Margin="0,0,0,12"><StackPanel><TextBlock Text="Make the battery last longer" Style="{StaticResource H}"/>
+              <Border x:Name="CareBox" Background="{DynamicResource Bg}" CornerRadius="12" Padding="4"><UniformGrid Columns="3">
+                <RadioButton x:Name="Care0" Tag="0" GroupName="care" Content="Full charge" Style="{StaticResource ModeBtn}" Checked="CareClick"/><RadioButton x:Name="Care1" Tag="1" GroupName="care" Content="Balanced" Style="{StaticResource ModeBtn}" Checked="CareClick"/><RadioButton x:Name="Care2" Tag="2" GroupName="care" Content="Longest life" Style="{StaticResource ModeBtn}" Checked="CareClick"/></UniformGrid></Border>
+              <TextBlock x:Name="CareNote" Style="{StaticResource Note}" Margin="0,8,0,8"/>
+              <Button x:Name="FullOnce" Content="Charge fully once" HorizontalAlignment="Left" Margin="0,0,0,8" Click="FullOnceClick"/>
+              <CheckBox x:Name="RemindBox" Content="Remind me to charge at 20%" Checked="RemindClick" Unchecked="RemindClick"/>
+              <TextBlock x:Name="CareTip" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel></Border>
             <Border Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="When unplugged" Style="{StaticResource H}"/>
               <CheckBox x:Name="AutoBox" Content="Switch to Battery Saver when unplugged" Checked="OptionClick" Unchecked="OptionClick"/>
               <CheckBox x:Name="HzBox" Content="Drop the laptop screen to 60 Hz in Battery Saver" Checked="OptionClick" Unchecked="OptionClick"/>

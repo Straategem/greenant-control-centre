@@ -2,8 +2,9 @@ using System.Management;
 namespace GreenAnt;
 
 /// Talks to the fan controller in Uniwill-built laptops through the firmware's own Windows interface.
-/// It can write to one place only: the 96-byte fan curve table. The laptop's firmware keeps running that
-/// curve by itself, so the fans still respond to heat if GreenAnt or Windows stops.
+/// It can write to three places only: the 96-byte fan curve table, the few settings that make up the laptop's own
+/// four modes, and the battery care setting, using only the values the maker uses. The laptop's firmware runs the curve by itself, so the fans still
+/// respond to heat if GreenAnt or Windows stops.
 sealed class FanController : IDisposable
 {
     const int Table = 0x0F00, Size = 96, Zones = 16;
@@ -35,14 +36,14 @@ sealed class FanController : IDisposable
     public byte[] ReadTable() { var t = new byte[Size]; for (int i = 0; i < Size; i += 2) { int p = Pair(Table + i); t[i] = (byte)p; t[i + 1] = (byte)(p >> 8); } return t; }
 
     /// Writes only what differs, reads it back, and reports whether it all arrived.
-    public bool WriteTable(byte[] t, byte[]? known = null)
+    public bool WriteTable(byte[] t, byte[]? known = null, Func<bool>? cancel = null)
     {
         if (!LooksValid(t)) return false;
         for (int attempt = 0; attempt < 3; attempt++)
         {
             var now = attempt == 0 && known != null ? known : ReadTable(); if (now.AsSpan().SequenceEqual(t)) return true;
             // Speeds first when they rise, so a hot laptop is never slowed part-way through.
-            foreach (int i in Enumerable.Range(0, Size).Where(i => now[i] != t[i]).OrderBy(i => IsSpeed(i) && t[i] > now[i] ? 0 : IsSpeed(i) ? 2 : 1)) Write(Table + i, t[i]);
+            foreach (int i in Enumerable.Range(0, Size).Where(i => now[i] != t[i]).OrderBy(i => IsSpeed(i) && t[i] > now[i] ? 0 : IsSpeed(i) ? 2 : 1)) { if (cancel?.Invoke() == true) return false; Write(Table + i, t[i]); }
         }
         return ReadTable().AsSpan().SequenceEqual(t);
     }
@@ -78,6 +79,35 @@ sealed class FanController : IDisposable
 
     /// One request returns two neighbouring bytes, the first in the low half.
     int Pair(int address) => (int)(Call((uint)address | 0x0100UL << 32) & 0xFFFF);
+    // The maker's four modes on the tested model: Office, Balance, Turbo, Custom. The firmware also sets the button's light from these.
+    static readonly (int Address, byte[] Values)[] ModeSettings = [(0x0743, [1, 1, 7, 7]), (0x0745, [0, 0, 0xFF, 0xFF]), (0x0746, [0, 0, 0x19, 0x19]), (0x0783, [0, 0, 0, 75]), (0x0784, [0, 0, 0, 75]), (0x0785, [0, 0, 0, 125])];
+    static readonly byte[] ModeBits = [0xA0, 0x00, 0x10, 0x00];
+    public int LaptopMode() => (Read(0x0727) & 0x40) != 0 ? 3 : (Read(0x0751) & 0xB0) switch { 0xA0 => 0, 0x00 => 1, 0x10 => 2, _ => -1 };
+    /// 0 = full charge, 1 and 2 = the maker's battery care settings, which charge less.
+    public int ChargeCare() => Read(0x07A6) >> 4 & 3;
+    public bool SetChargeCare(int level)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            byte now = Read(0x07A6); if ((now >> 4 & 3) == level) return true;
+            Send(0x07A6, (byte)(now & ~0x30 | level << 4)); Thread.Sleep(300);
+        }
+        return ChargeCare() == level;
+    }
+    public bool SetLaptopMode(int m)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            byte custom = Read(0x0727), bits = Read(0x0751);
+            if (m != 3) Send(0x0727, (byte)(custom & ~0x40)); // leave custom before clearing its power limits
+            foreach (var (address, values) in ModeSettings) if (Read(address) != values[m]) Send(address, values[m]);
+            Send(0x0751, (byte)(bits & 0x4F | ModeBits[m]));
+            if (m == 3) Send(0x0727, (byte)(custom | 0x40));
+            Thread.Sleep(300); if (LaptopMode() == m) return true;
+        }
+        return false;
+    }
+    void Send(int address, byte value) => Call((uint)address | (uint)value << 16);
     byte Read(int address) => (byte)Call((uint)address | 0x0100UL << 32);
     void Write(int address, byte value)
     {
@@ -86,15 +116,21 @@ sealed class FanController : IDisposable
     }
     uint Call(ulong data)
     {
-        uint v;
-        lock (_ask)
+        // The maker's app talks to the same controller, so now and then a request is missed. Every request here is safe to repeat.
+        for (int attempt = 0; attempt < 12; attempt++)
         {
-            _ask["Data"] = data;
-            using var r = _wmi.InvokeMethod("GetSetULong", _ask, null);
-            Thread.Sleep(7); // the controller needs about 6 ms between requests
-            v = Convert.ToUInt32(r["Return"]);
+            uint v;
+            lock (_ask)
+            {
+                _ask["Data"] = data;
+                using var r = _wmi.InvokeMethod("GetSetULong", _ask, null);
+                Thread.Sleep(7); // the controller needs about 6 ms between requests
+                v = Convert.ToUInt32(r["Return"]);
+            }
+            if (v != 0xFEFEFEFE) return v;
+            Thread.Sleep(15 * (attempt + 1));
         }
-        return v == 0xFEFEFEFE ? throw new IOException("The fan controller didn't answer.") : v;
+        throw new IOException("The fan controller didn't answer.");
     }
     public void Dispose() { _ask.Dispose(); _wmi.Dispose(); }
 }

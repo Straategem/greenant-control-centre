@@ -10,7 +10,7 @@ using GreenAnt;
 
 ServiceBase.Run(new FanService());
 
-/// Runs with admin rights so the app doesn't have to. It accepts two requests, "status" and "set",
+/// Runs with admin rights so the app doesn't have to. It accepts four requests, "status", "set", "mode" and "care",
 /// from someone signed in at this PC. It has no network access and starts no programs.
 sealed class FanService : ServiceBase
 {
@@ -38,7 +38,7 @@ sealed class FanService : ServiceBase
                 var buf = new byte[MaxRequest]; int n = 0;
                 while (n < buf.Length && Array.IndexOf(buf, (byte)'\n', 0, n) < 0) { int got = await pipe.ReadAsync(buf.AsMemory(n), limit.Token); if (got == 0) break; n += got; }
                 int end = Array.IndexOf(buf, (byte)'\n', 0, n);
-                if (end > 0 && JsonSerializer.Deserialize<FanRequest>(Encoding.UTF8.GetString(buf, 0, end)) is { Cmd: "status" or "set" } r)
+                if (end > 0 && JsonSerializer.Deserialize<FanRequest>(Encoding.UTF8.GetString(buf, 0, end)) is { Cmd: "status" or "set" or "mode" or "care" } r)
                 {
                     var reply = JsonSerializer.SerializeToUtf8Bytes(_keeper!.Handle(r));
                     using var send = CancellationTokenSource.CreateLinkedTokenSource(stop); send.CancelAfter(3000);

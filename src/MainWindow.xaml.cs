@@ -16,7 +16,7 @@ public partial class MainWindow : Window
     public MainWindow(bool preview)
     {
         InitializeComponent();
-        AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton;
+        AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton; RemindBox.IsChecked = _e.S.ChargeReminder;
         BrightSlider.Value = _e.S.BatteryBrightness; ShowBright();
         UseTheme(Light); Curve.Edited += CurveEdited; Picker.Picked += ColourPicked; ShowCurve();
         _ready = true; StartLights();
@@ -26,7 +26,7 @@ public partial class MainWindow : Window
         _tray.ContextMenuStrip.Items.Add("Open", null, (_, _) => Reveal());
         _tray.ContextMenuStrip.Items.Add("Exit and restore normal settings", null, (_, _) => Quit());
         _tray.DoubleClick += (_, _) => Reveal();
-        _button.Pressed += m => Dispatcher.BeginInvoke(() => { if (m is { } x && _e.S.FollowButton && _onAc) Pick(x); else Refresh(); });
+        _button.Pressed += m => Dispatcher.BeginInvoke(() => { if (m is { } x && _e.S.FollowButton && _onAc) { _sentMode = -1; Pick(x); } else Refresh(); });
         SystemEvents.PowerModeChanged += (_, a) => { if (a.Mode != PowerModes.Suspend) Dispatcher.BeginInvoke(() => { _watts.Clear(); Refresh(); SendAll(); }); };
         SystemEvents.SessionEnding += (_, _) => _e.Save();
         IsVisibleChanged += (_, _) => Pace(); StateChanged += (_, _) => Pace();
@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         if (_tray != null) _tray.Text = $"GreenAnt: {_e.Current}, {b.Percent}%" + (b.OnAc ? "" : $", {w:0} W");
         var btns = new[] { M0, M1, M2, M3 }; _painting = true; for (int i = 0; i < 4; i++) btns[i].IsChecked = (int)_e.Current == i; _painting = false;
         Last.Text = _e.LastAction;
-        ButtonNote.Text = _button.Name == null ? "No supported performance button found on this laptop." : $"Laptop button is set to: {_button.Name}"; ButtonBox.IsEnabled = _button.Name != null;
+        ShowLaptopMode(); if (act) SyncLaptopMode(); await ShowHealth(act); await ShowCare(b, act);
         if (s == null) return; await RefreshPage();
         double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); History.Add(s.Cpu, s.Gpu);  
         foreach (var (bar, val, v) in new[] { (GpuBar, GpuVal, s.Gpu), (CpuBar, CpuVal, s.Cpu), (RamBar, RamVal, ram), (DiskBar, DiskVal, used) }) { bar.Set(v); val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }
