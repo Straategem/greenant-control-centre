@@ -29,9 +29,9 @@ sealed class LaptopButton : IDisposable
         Thread.Sleep(150); // let the other program finish writing
         int m = Read(); if (m < 0 || m == _last) return;
         _last = m; Name = Label(m);
-        Pressed?.Invoke(m switch { 0 => Mode.Balanced, 1 => Mode.Quiet, 2 => Mode.Performance, _ => null });
+        Pressed?.Invoke(m switch { 0 => Mode.Quiet, 1 => Mode.Balanced, 2 => Mode.Performance, 3 => Mode.Saver, _ => null });
     }
-    static string? Label(int m) => m switch { 0 => "Gaming", 1 => "Office", 2 => "Turbo", 3 => "Custom", _ => null };
+    static string? Label(int m) => m switch { 0 => "Office", 1 => "Balance", 2 => "Turbo", 3 => "Custom", _ => null };
     int Read()
     {
         try
