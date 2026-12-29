@@ -5,8 +5,9 @@ using Windows.Devices.Enumeration;
 using Windows.Devices.Lights;
 namespace GreenAnt;
 
-abstract class Light(string id, string name)
+abstract class Light(string id, string name, DeviceKind kind)
 {
+    public DeviceKind Kind { get; } = kind;
     public string Id { get; } = id; public string Name { get; } = name;
     public virtual bool NeedsFocus => false;
     public abstract void Set(byte r, byte g, byte b, int percent);
@@ -14,8 +15,13 @@ abstract class Light(string id, string name)
 }
 
 /// Any keyboard, mouse, headset, strip or laptop that supports Windows Dynamic Lighting.
-sealed class WindowsLight(string id, string name, LampArray lamps) : Light(id, name)
+sealed class WindowsLight(string id, string name, LampArray lamps) : Light(id, name, KindOf(lamps, name))
 {
+    static DeviceKind KindOf(LampArray a, string name) => a.LampArrayKind switch
+    {
+        LampArrayKind.Keyboard => DeviceKind.Keyboard, LampArrayKind.Mouse => DeviceKind.Mouse, LampArrayKind.GameController => DeviceKind.Controller,
+        LampArrayKind.Chassis => DeviceKind.Computer, _ => DevicePicture.FromName(name),
+    };
     public override bool NeedsFocus => true; // Windows only lets the program in front set these
     public override void Set(byte r, byte g, byte b, int percent) { lamps.BrightnessLevel = percent / 100.0; lamps.SetColor(global::Windows.UI.Color.FromArgb(255, r, g, b)); }
     /// Saves it as this device's own colour in Windows (Settings > Personalisation > Dynamic Lighting),
@@ -30,7 +36,7 @@ sealed class WindowsLight(string id, string name, LampArray lamps) : Light(id, n
 }
 
 /// The ITE light controllers built into many Uniwill/Tongfang laptops. Nothing is saved to the controller's own memory.
-sealed class BuiltInLight(string path, bool keyboard) : Light(path, keyboard ? "Laptop keyboard" : "Laptop light bar")
+sealed class BuiltInLight(string path, bool keyboard) : Light(path, keyboard ? "Laptop keyboard" : "Laptop light bar", keyboard ? DeviceKind.LaptopKeyboard : DeviceKind.LaptopBar)
 {
     public override void Set(byte r, byte g, byte b, int percent)
     {

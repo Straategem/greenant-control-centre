@@ -20,7 +20,7 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Battery health:** shows how much charge your battery holds compared with new, and warns you once when it drops below 80%, and again below 60%.
 - **Battery care:** a charge reminder at 20% and tips on any laptop. On tested models with the optional service, also a charge limit with three levels and a one-time full charge.
 - **Battery report:** compares your real power use in different set-ups, if you turn on battery history.
-- **RGB lighting:** finds your lights by itself and sets each one separately with a colour picker. Works with devices that support Windows Dynamic Lighting, and with the ITE keyboard and light bar controllers built into some Uniwill/Tongfang laptops.
+- **RGB lighting:** finds your lights by itself, shows a picture of each device in its colour, and sets each one separately with a colour picker. Works with devices that support Windows Dynamic Lighting, and with the ITE keyboard and light bar controllers built into some Uniwill/Tongfang laptops.
 - **Lighting profiles:** save the colours and brightness of all your lights under a name, and switch between them.
 - **Custom fan curves (optional, tested models only):** drag the points to set your own curve. See below.
 - **Light and dark modes.**

@@ -86,8 +86,8 @@ public partial class MainWindow
         var was = Picked?.Id; var all = _lights.All; LightList.Items.Clear();
         foreach (var l in all)
         {
-            var dot = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 12, 0), BorderThickness = new Thickness(1.5), BorderBrush = B("Dim"), Background = _e.S.Lights.TryGetValue(l.Id, out var c) ? new SolidColorBrush(Parse(c.Colour)) : Brushes.Transparent };
-            var row = new DockPanel(); row.Children.Add(dot); row.Children.Add(new TextBlock { Text = l.Name, VerticalAlignment = VerticalAlignment.Center });
+            var pic = new DevicePicture { Width = 72, Height = 46, Margin = new Thickness(0, 0, 14, 0), Kind = l.Kind }; if (_e.S.Lights.TryGetValue(l.Id, out var c)) { pic.Glow = Parse(c.Colour); pic.Level = c.Brightness; }
+            var row = new DockPanel(); row.Children.Add(pic); row.Children.Add(new TextBlock { Text = l.Name, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             var item = new ListBoxItem { Content = row, Tag = l }; System.Windows.Automation.AutomationProperties.SetName(item, l.Name); LightList.Items.Add(item);
         }
         LightNote.Text = all.Count == 0 ? "No supported lights found. GreenAnt works with anything that supports Windows Dynamic Lighting, and some built-in laptop lights." : "New devices appear here when you plug them in.";
@@ -98,9 +98,9 @@ public partial class MainWindow
     {
         PickPanel.Visibility = Picked == null ? Visibility.Collapsed : Visibility.Visible; if (Picked is not { } l) return;
         var c = Choice(l); _painting = true; Picker.Show(Parse(c.Colour)); LightSlider.Value = c.Brightness; _painting = false; ShowColour(c);
-        PickName.Text = l.Name; PickNote.Text = l.NeedsFocus ? "Your colour is also saved in Windows' own lighting settings, so it stays when GreenAnt isn't in front." : "If your laptop maker's app changes these lights, pick your colour again.";
+        PickName.Text = l.Name; PickPicture.Kind = l.Kind; PickNote.Text = l.NeedsFocus ? "Your colour is also saved in Windows' own lighting settings, so it stays when GreenAnt isn't in front." : "If your laptop maker's app changes these lights, pick your colour again.";
     }
-    void ShowColour(LightChoice c) { Hex.Text = c.Colour; Swatch.Background = new SolidColorBrush(Parse(c.Colour)); LightBright.Text = $"Brightness: {c.Brightness}%"; if (LightList.SelectedItem is ListBoxItem { Content: DockPanel d } && d.Children[0] is Border dot && _e.S.Lights.ContainsKey(Picked!.Id)) dot.Background = Swatch.Background; }
+    void ShowColour(LightChoice c) { Hex.Text = c.Colour; Swatch.Background = new SolidColorBrush(Parse(c.Colour)); LightBright.Text = $"Brightness: {c.Brightness}%"; PickPicture.Glow = Parse(c.Colour); PickPicture.Level = c.Brightness; if (LightList.SelectedItem is ListBoxItem { Content: DockPanel d } && d.Children[0] is DevicePicture pic && _e.S.Lights.ContainsKey(Picked!.Id)) { pic.Glow = PickPicture.Glow; pic.Level = c.Brightness; } }
     void Use(Light l, LightChoice c, bool done) { _e.S.Lights[l.Id] = c; Send(l, done); if (done) { _e.Save(); ListProfiles(); } }
     void ColourPicked(Color x, bool done) { if (Picked is not { } l) return; var c = Choice(l) with { Colour = $"#{x.R:X2}{x.G:X2}{x.B:X2}" }; Use(l, c, done); ShowColour(c); }
     void LightChanged(object o, RoutedPropertyChangedEventArgs<double> a) { if (!_ready || _painting || Picked is not { } l) return; var c = Choice(l) with { Brightness = (int)LightSlider.Value }; Use(l, c, true); ShowColour(c); }
