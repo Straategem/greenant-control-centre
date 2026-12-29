@@ -12,6 +12,8 @@
       <Button x:Name="MaxBtn" DockPanel.Dock="Right" Style="{StaticResource Chrome}" Content="&#xE922;" ToolTip="Maximise" AutomationProperties.Name="Maximise" Click="MaxClick"/>
       <Button x:Name="MinBtn" DockPanel.Dock="Right" Style="{StaticResource Chrome}" Content="&#xE921;" ToolTip="Minimise" AutomationProperties.Name="Minimise" Click="MinClick"/>
       <Button x:Name="ThemeBtn" DockPanel.Dock="Right" Style="{StaticResource Chrome}" FontSize="16" Margin="0,0,12,0" Click="ThemeClick"/>
+      <Button x:Name="DonateBtn" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Opens Ko-fi in your browser" AutomationProperties.Name="Donate on Ko-fi" Click="DonateClick">
+        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEB52;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource Green}" FontSize="13" VerticalAlignment="Center" Margin="0,1,7,0"/><TextBlock Text="Donate"/></StackPanel></Button>
     </DockPanel>
     <TextBlock x:Name="Last" DockPanel.Dock="Bottom" Style="{StaticResource Note}" FontSize="12" Margin="24,0,24,12"/>
     <TabControl x:Name="Tabs" Background="Transparent" Foreground="{DynamicResource Ink}" BorderThickness="0" Padding="0" Margin="22,8,22,12" SelectionChanged="TabChanged">

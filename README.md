@@ -67,6 +67,10 @@ Fan control changes how your laptop cools itself. Use it at your own risk and ke
 
 See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md). To check for network code yourself, run `.\check-privacy.ps1`.
 
+## Support the project
+
+GreenAnt is free. If it helps you, you can [donate on Ko-fi](https://ko-fi.com/straategem). The Donate button in the app opens the same page in your browser, only when you click it.
+
 ## Contributing
 
 Support for more laptops is the most useful thing you can add. Please open an issue with your model and what works. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.

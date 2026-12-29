@@ -19,7 +19,7 @@ public partial class MainWindow : Window
         AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton; RemindBox.IsChecked = _e.S.ChargeReminder;
         BrightSlider.Value = _e.S.BatteryBrightness; ShowBright();
         UseTheme(Light); Curve.Edited += CurveEdited; Picker.Picked += ColourPicked; ShowCurve();
-        StartWatts(); _ready = true; StartLights();
+        StartWatts(); ShowDonate(); _ready = true; StartLights();
         if (preview) return;
         using var img = Application.GetResourceStream(new Uri("pack://application:,,,/ant.ico")).Stream;
         _tray = new() { Icon = new System.Drawing.Icon(img), Visible = true, Text = "GreenAnt", ContextMenuStrip = new() };
