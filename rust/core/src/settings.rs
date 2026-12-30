@@ -43,7 +43,7 @@ pub struct Settings {
     pub charge_reminder: bool, pub health_warned: i32, pub battery_brightness: i32,
     #[serde(deserialize_with = "good_map")] pub lights: Lights,
     #[serde(deserialize_with = "profiles")] pub light_profiles: BTreeMap<String, Lights>,
-    pub welcomed: bool, pub follow: Follow,
+    pub welcomed: bool, pub accepted_risk: bool, pub follow: Follow,
     #[serde(deserialize_with = "good_list")] pub games: Vec<GameRule>,
     pub mode_keys: bool, pub heat_alerts: bool,
     #[serde(deserialize_with = "good_list")] pub background_apps: Vec<String>,
@@ -57,7 +57,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             selected: None, theme: String::new(), auto_saver: true, follow_button: true, lower_refresh: true, calm_background_apps: true, keep_battery_history: false, watt_limits: vec![25, 0, 0, 0], care_after_full_charge: -1,
-            charge_reminder: true, health_warned: 0, battery_brightness: 40, lights: Lights::new(), light_profiles: BTreeMap::new(), welcomed: false, follow: Follow::Off, games: vec![], mode_keys: false, heat_alerts: true,
+            charge_reminder: true, health_warned: 0, battery_brightness: 40, lights: Lights::new(), light_profiles: BTreeMap::new(), welcomed: false, accepted_risk: false, follow: Follow::Off, games: vec![], mode_keys: false, heat_alerts: true,
             background_apps: ["EpicGamesLauncher", "EpicWebHelper", "EOSOverlayRenderer-Win64-Shipping", "steamwebhelper", "GalaxyClient", "EADesktop", "Battle.net", "OneDrive", "OneDrive.Sync.Service", "AdskAccessUIHost", "AdskIdentityManager", "iCloudHome"].map(String::from).to_vec(),
             saver_active: false, saved_plan: BALANCED_PLAN.into(), saved_refresh: 0, saved_brightness: -1, game_refresh: 0, game_lights: None,
         }
@@ -94,7 +94,7 @@ impl Settings {
     /// Copies what this computer needs to undo GreenAnt's own changes. It never goes in a backup.
     fn take_undo(&mut self, from: &Settings) {
         self.saver_active = from.saver_active; self.saved_plan.clone_from(&from.saved_plan); self.saved_refresh = from.saved_refresh; self.saved_brightness = from.saved_brightness; self.game_refresh = from.game_refresh;
-        self.game_lights.clone_from(&from.game_lights); self.health_warned = from.health_warned; self.care_after_full_charge = from.care_after_full_charge; self.welcomed = from.welcomed;
+        self.game_lights.clone_from(&from.game_lights); self.health_warned = from.health_warned; self.care_after_full_charge = from.care_after_full_charge; self.welcomed = from.welcomed; self.accepted_risk = from.accepted_risk;
         self.keep_battery_history = from.keep_battery_history; // only the person at this computer can turn on a record
     }
     /// Takes on the choices in a backup, keeping this computer's own way back.

@@ -34,3 +34,10 @@ fn is(o: &[Out], f: impl Fn(&Do) -> bool) -> bool { o.iter().any(|x| matches!(x,
 #[test] fn fan_curves_are_always_safe() {
     let mut h = page(Page::Fans); for n in ["Quiet", "Balanced", "Cool"] { press(&mut h, n); let o = press(&mut h, "Use these curves"); assert!(is(&o, |d| matches!(d, Do::Fans(true, c, g) if *c == greenant_core::fans::make_safe(Some(c), &greenant_core::fans::CPU_FLOOR) && *g == greenant_core::fans::make_safe(Some(g), &greenant_core::fans::GPU_FLOOR)))); }
 }
+#[test] fn the_risk_notice_comes_first() {
+    for theme in [Theme::Dark, Theme::Light] { for size in [[860.0, 560.0], [1080.0, 740.0]] {
+        let mut h = open(View { notice: true, ..demo::view() }, Page::Overview, theme, size); assert!(h.query_by_label("Overview").is_none() && h.query_by_label("Performance").is_none(), "nothing else can be used yet"); for t in window::NOTICE { assert!(h.query_by_label(t).is_some()); }
+        assert!(is(&press(&mut h, "I understand and accept"), |d| matches!(d, Do::Accept))); assert!(matches!(press(&mut h, "Quit").as_slice(), [Out::Quit]));
+    } }
+    let h = page(Page::Fans); assert!(h.query_by_label_contains("at your own risk").is_some());
+}

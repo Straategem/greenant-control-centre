@@ -46,7 +46,7 @@ mod real {
     /// None if the service isn't there or didn't answer in time.
     pub fn ask(r: &FanRequest) -> Option<FanStatus> {
         let mut text = serde_json::to_vec(r).ok()?; text.push(b'\n'); let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || { let go = || { let mut f = open(Instant::now() + Duration::from_secs(3))?; if !is_ours(&f) { return None; } f.write_all(&text).ok()?; read_reply(&mut f) }; let _ = tx.send(go()); });
-        rx.recv_timeout(Duration::from_secs(12)).ok()?
+        std::thread::spawn(move || { let go = || { let mut f = open(Instant::now() + Duration::from_secs(9))?; if !is_ours(&f) { return None; } f.write_all(&text).ok()?; read_reply(&mut f) }; let _ = tx.send(go()); });
+        rx.recv_timeout(Duration::from_secs(20)).ok()?
     }
 }

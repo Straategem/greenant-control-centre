@@ -48,6 +48,9 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Swap graphics chips instantly.** On most laptops that is a firmware setting that needs a restart. With hybrid graphics turned on, Windows can let the NVIDIA chip sleep by itself.
 - **Temperature and power for AMD or Intel graphics.** Usage still works.
 
+> [!WARNING]
+> **Use GreenAnt at your own risk.** It can change power, fan, charging and lighting settings on your computer. It's free beta software. As far as the law allows, we're not responsible for hardware damage, lost data or any other problem it may cause. The app asks you to accept this before it changes anything.
+
 ## What works where
 
 | | Windows 11 | Linux | macOS |
@@ -100,7 +103,7 @@ These need admin approval, so they are in a separate, small Windows service that
 - The laptop runs the curve itself, so the fans still respond to heat if GreenAnt or Windows stops.
 - Turning it off, stopping the service or running `uninstall-fan-control.ps1` puts your laptop's own curve back.
 
-Fan control changes how your laptop cools itself. Use it at your own risk and keep an eye on temperatures.
+Fan control changes how your laptop cools itself. Use it at your own risk and keep an eye on temperatures. We're not responsible for any hardware damage.
 
 ## Privacy and security
 

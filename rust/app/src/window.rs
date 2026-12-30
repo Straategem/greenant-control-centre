@@ -11,7 +11,13 @@ const PAGES: [(Page, &str); 8] = [(Page::Overview, "Overview"), (Page::Battery, 
 const QUIET: Curve = [0, 0, 0, 25, 30, 40, 50, 60, 70, 85, 100];
 const COOL: Curve = [30, 40, 45, 50, 60, 70, 80, 90, 100, 100, 100];
 
-pub enum Out { Do(Do), Open(&'static str), RestoreNewest, Close }
+/// The first-run notice, in the same words as the README and website.
+pub const NOTICE: [&str; 3] = [
+    "GreenAnt can change power, fan, charging and lighting settings on your computer.",
+    "It's free beta software and you use it at your own risk. As far as the law allows, we're not responsible for hardware damage, lost data or any other problem it may cause.",
+    "GreenAnt won't change anything until you accept.",
+];
+pub enum Out { Quit, Do(Do), Open(&'static str), RestoreNewest, Close }
 #[derive(Default)]
 pub struct Window {
     pub view: Arc<View>, pub page: Page, pub out: Vec<Out>, pub logo: Option<egui::TextureHandle>, pub has_tray: bool, pub has_keys: bool, pub keys_note: String,
@@ -37,6 +43,7 @@ impl Window {
         let p = paint_of(ui); let bar = |m| Frame::new().fill(p.bg).inner_margin(m);
         egui::Panel::top("top").exact_size(48.0).show_separator_line(false).frame(bar(Margin::symmetric(14, 8))).show(ui, |ui| self.top(ui));
         egui::Panel::bottom("bottom").exact_size(40.0).show_separator_line(false).frame(bar(Margin::symmetric(14, 6))).show(ui, |ui| self.bottom(ui));
+        if self.view.notice { egui::CentralPanel::default().frame(bar(Margin::same(24))).show(ui, |ui| self.notice(ui)); edges(ui); return; }
         egui::Panel::left("pages").exact_size(132.0).resizable(false).show_separator_line(false).frame(bar(Margin::symmetric(10, 4))).show(ui, |ui| for (page, name) in PAGES {
             let on = self.page == page; let t = RichText::new(name).size(15.0); let r = ui.add_sized([112.0, 34.0], egui::Button::selectable(on, if on { t.strong().color(p.ink) } else { t.color(p.dim) }).fill(if on { p.sel } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).right_text("")); r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name)); if on { ui.painter().rect_filled(egui::Rect::from_min_size(r.rect.left_top() + vec2(0.0, 8.0), vec2(3.0, 18.0)), 2.0, p.green); } if r.clicked() { self.go(page); }
         });
@@ -45,6 +52,13 @@ impl Window {
             ScrollArea::vertical().id_salt(self.page as u8).auto_shrink(false).show(ui, |ui| { Frame::new().inner_margin(Margin { right: 12, ..Default::default() }).show(ui, |ui| { let v = self.view.clone(); match self.page { Page::Overview => self.overview(ui, &v), Page::Battery => self.battery(ui, &v), Page::Graphs => graphs(ui, &v), Page::Fans => self.fans(ui, &v), Page::Lighting => self.lighting(ui, &v), Page::Games => self.games(ui, &v), Page::Startup => self.startup(ui, &v), Page::Pc => self.pc(ui, &v) } }); });
         });
         edges(ui);
+    }
+    /// Shown before anything else the first time. GreenAnt changes nothing until it's accepted.
+    fn notice(&mut self, ui: &mut Ui) {
+        ScrollArea::vertical().show(ui, |ui| { ui.vertical_centered(|ui| { ui.set_max_width(560.0); ui.add_space(24.0); card(ui, "Before you start", |ui| {
+            for t in NOTICE { ui.add(egui::Label::new(RichText::new(t).size(15.0)).wrap()); ui.add_space(8.0); }
+            ui.horizontal(|ui| { if main_button(ui, true, "I understand and accept") { self.act(Do::Accept); } if ui.button("Quit").clicked() { self.out.push(Out::Quit); } });
+        }); }); });
     }
     fn top(&mut self, ui: &mut Ui) {
         let p = paint_of(ui); let ctx = ui.ctx().clone(); let drag = ui.interact(ui.max_rect(), ui.id().with("move"), Sense::click_and_drag()); let big = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -130,7 +144,7 @@ impl Window {
             let load = |c: &Option<Vec<i32>>, floor| make_safe(c.as_deref(), floor); let (mut cpu, mut gpu) = self.fans.unwrap_or((load(&f.cpu, &CPU_FLOOR), load(&f.gpu, &GPU_FLOOR))); let before = (cpu, gpu);
             ui.horizontal_wrapped(|ui| { if ui.selectable_label(!self.graphics_curve, "Processor curve").clicked() { self.graphics_curve = false; } if ui.selectable_label(self.graphics_curve, "Graphics curve").clicked() { self.graphics_curve = true; } ui.separator(); for (n, c) in [("Quiet", &QUIET), ("Balanced", &DEFAULT), ("Cool", &COOL)] { if ui.button(n).clicked() { cpu = make_safe(Some(c), &CPU_FLOOR); gpu = make_safe(Some(c), &GPU_FLOOR); } } });
             ui.add_space(6.0); let (c, floor, t) = if self.graphics_curve { (&mut gpu, &GPU_FLOOR, gt) } else { (&mut cpu, &CPU_FLOOR, ct) }; if let Some((i, x)) = draw::curve(ui, c, floor, t.unwrap_or(0)) { c[i] = x; for j in 0..i { c[j] = c[j].min(x); } *c = make_safe(Some(c), floor); }
-            if (cpu, gpu) != before { self.fans = Some((cpu, gpu)); } note(ui, "Drag the points. The shaded part is the safety minimum, and the amber line is the temperature now.");
+            if (cpu, gpu) != before { self.fans = Some((cpu, gpu)); } note(ui, "Changing fan settings is at your own risk. We're not responsible for any hardware damage."); note(ui, "Drag the points. The shaded part is the safety minimum, and the amber line is the temperature now.");
             ui.horizontal(|ui| { if main_button(ui, true, "Use these curves") { self.act(Do::Fans(true, cpu, gpu)); self.fans = None; } if ui.add_enabled(f.enabled, egui::Button::new("Give fans back to the laptop")).clicked() { self.act(Do::Fans(false, cpu, gpu)); self.fans = None; } }); note(ui, if !f.message.is_empty() { &f.message } else if f.applied { "Your curves are in use." } else { "The laptop is running its own fans." });
         });
     }

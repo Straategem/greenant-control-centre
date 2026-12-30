@@ -13,7 +13,7 @@ pub struct View {
     pub settings: Settings, pub mode: Mode0, pub last: String, pub battery: Battery, pub health: Option<Health>, pub graphics: Graphics, pub can: Can, pub sample: Sample, pub past: VecDeque<Sample>,
     pub service: bool, pub fans: Option<FanStatus>, pub button: Option<&'static str>, pub lights: Vec<Light>, pub looked_for_lights: bool, pub light_problem: String, pub playing: Option<String>,
     pub pc: Option<Pc>, pub offers: Vec<Offer>, pub scanning: bool, pub scan_note: String, pub startup: Vec<Startup>, pub startup_note: String, pub busy: Vec<Busy>, pub on_nvidia: Vec<OnNvidia>, pub running: Vec<String>, pub report: Vec<history::Row>, pub drives: Vec<Drive>, pub switch: Switch,
-    pub warnings: Vec<String>, pub backup_note: String, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>,
+    pub warnings: Vec<String>, pub backup_note: String, pub notice: bool, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>,
 }
 /// Mode has no natural default, so the view starts at Balanced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct Mode0(pub Mode);
@@ -21,7 +21,7 @@ impl Default for Mode0 { fn default() -> Self { Mode0(Mode::Balanced) } }
 
 type Change = Box<dyn FnOnce(&mut Settings) + Send>;
 /// What you asked for in the window.
-pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Page(Page), Focus(bool), Quit }
+pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Accept, Page(Page), Focus(bool), Quit }
 /// What the runner should do next.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Job { Ask(FanRequest), Paint { id: String, colour: Rgb, percent: i32, keep: bool }, Tell(String), Log(String), Scan(bool), Startup(Startup, bool), Autostart(bool), SaveBackup(String) }
@@ -30,12 +30,12 @@ pub struct Reading { pub battery: Battery, pub graphics: Graphics, pub sample: S
 
 pub struct Brain<M: Machine> {
     pub engine: Engine<M>, pub view: View, pub page: Page, jobs: Vec<Job>, now: Duration, dirty: bool, focused: bool, painted: HashMap<String, (Rgb, i32)>,
-    sent: Option<(usize, i32)>, sent_at: Duration, tries: u32, asking: bool, retry_at: Duration, polled: Option<Duration>, want_care: Option<i32>,
+    sent: Option<(usize, i32)>, sent_at: Duration, tries: u32, asking: bool, retry_at: Duration, misses: u32, polled: Option<Duration>, want_care: Option<i32>,
     heat: HeatWatch, heat_at: Option<Duration>, logged: Option<Duration>, on_ac: Option<bool>, reminded: bool,
 }
 impl<M: Machine> Brain<M> {
     pub fn new(engine: Engine<M>) -> Self {
-        let mut b = Self { engine, view: View::default(), page: Page::Overview, jobs: vec![], now: Duration::ZERO, dirty: false, focused: true, painted: HashMap::new(), sent: None, sent_at: Duration::ZERO, tries: 0, asking: false, retry_at: Duration::ZERO, polled: None, want_care: None, heat: HeatWatch::default(), heat_at: None, logged: None, on_ac: None, reminded: false };
+        let mut b = Self { engine, view: View::default(), page: Page::Overview, jobs: vec![], now: Duration::ZERO, dirty: false, focused: true, painted: HashMap::new(), sent: None, sent_at: Duration::ZERO, tries: 0, asking: false, retry_at: Duration::ZERO, misses: 0, polled: None, want_care: None, heat: HeatWatch::default(), heat_at: None, logged: None, on_ac: None, reminded: false };
         if b.engine.settings.game_lights.is_some() { b.engine.settings.end_game_lights(); b.dirty = true; } // left over from a crash during a game
         b.show(); b
     }
@@ -59,6 +59,7 @@ impl<M: Machine> Brain<M> {
             Do::Restore(text) => match greenant_core::settings::read_backup(&text) { Some(b) => { let ac = self.ac(); self.engine.use_backup(b, ac); self.painted.clear(); self.view.backup_note = "Your settings are back.".into(); } None => self.view.backup_note = "That file isn't a GreenAnt backup, so nothing was changed.".into() },
             Do::Dismiss(i) => if i < self.view.warnings.len() { self.view.warnings.remove(i); },
             Do::Autostart(on) => self.jobs.push(Job::Autostart(on)),
+            Do::Accept => { self.engine.settings.accepted_risk = true; self.view.notice = false; self.engine.save(); }
             Do::Page(p) => self.page = p,
             Do::Focus(f) => { if f && !self.focused { let shared: Vec<_> = self.view.lights.iter().filter(|l| l.needs_focus).map(|l| l.id.clone()).collect(); for id in shared { self.painted.remove(&id); } } self.focused = f; }
             Do::Quit => self.quit(),
@@ -93,8 +94,9 @@ impl<M: Machine> Brain<M> {
     pub fn answered(&mut self, s: Option<FanStatus>) {
         self.asking = false; let good = s.as_ref().filter(|s| s.supported).cloned(); self.view.fans = s;
         match good {
-            None => { self.sent = None; self.retry_at = self.now + Duration::from_secs(30); } // it may still be starting
+            None => { self.sent = None; self.misses += 1; self.retry_at = self.now + Duration::from_secs(if self.misses < 4 { 5 } else { 30 }); } // it may still be starting
             Some(s) => {
+                self.misses = 0; self.retry_at = self.now; // it's awake, so nothing needs to wait
                 // The maker's app also reacts to its button and the charger, so put your mode back once if it changed.
                 let want = self.wanted(); let late = self.now.saturating_sub(self.sent_at) >= Duration::from_secs(5);
                 if self.s().follow_button && self.sent == Some(want) && (s.laptop_mode, s.watts) != (want.0 as i32, want.1) && late && self.tries < 2 { self.send(want); }

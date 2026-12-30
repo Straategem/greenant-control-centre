@@ -32,7 +32,7 @@ fn c(s: &str) -> LightChoice { LightChoice::new(s, 50) }
 }
 #[test] fn no_service_or_a_silent_one() {
     let mut r = rig("none", Settings::default()); assert!(r.tick(1, at(true, 90)).is_empty()); r.b.view.service = true; assert_eq!(modes(&r.tick(1, at(true, 90))).len(), 1); r.b.answered(None); r.b.jobs();
-    assert_eq!(modes(&r.tick(5, at(true, 90))), []); r.b.answered(None); r.b.jobs(); assert_eq!(modes(&r.tick(31, at(true, 90))), [(1, 0)]); // it may just be starting
+    assert_eq!(modes(&r.tick(4, at(true, 90))), []); r.b.answered(None); r.b.jobs(); assert_eq!(modes(&r.tick(31, at(true, 90))), [(1, 0)]); // it may just be starting
     let mut off = rig("unlinked", Settings { follow_button: false, ..Default::default() }); off.b.view.service = true; let j = off.tick(1, at(true, 90)); assert_eq!((modes(&j).len(), j.len()), (0, 1)); // only asks how it is
 }
 #[test] fn the_button_changes_mode() { let mut r = rig("button", Settings::default()); r.tick(1, at(true, 90)); r.tick(1, Reading { pressed: Some(Mode::Performance), ..at(true, 90) }); assert_eq!(r.b.view.mode.0, Mode::Performance); r.act(Do::Change(Box::new(|s| s.follow_button = false))); r.tick(1, Reading { pressed: Some(Mode::Quiet), ..at(true, 90) }); assert_eq!(r.b.view.mode.0, Mode::Performance); }
@@ -66,3 +66,12 @@ fn c(s: &str) -> LightChoice { LightChoice::new(s, 50) }
 }
 #[test] fn quitting_puts_everything_back() { let mut r = rig("quit", Settings::default()); r.b.view.service = true; r.tick(1, at(false, 90)); r.reply(3, 25, 0); assert_eq!(modes(&r.act(Do::Quit)), [(3, 0)]); assert!(!r.b.engine.machine.saver.get()); }
 #[test] fn bad_backups_change_nothing() { let mut r = rig("backup", Settings::default()); let j = r.act(Do::Backup); let Job::SaveBackup(t) = &j[0] else { panic!() }; r.act(Do::Restore("junk".into())); assert!(r.b.view.backup_note.contains("isn't")); r.act(Do::Restore(t.clone())); assert!(r.b.view.backup_note.contains("back")); assert_eq!(r.act(Do::Fans(true, DEFAULT, DEFAULT)), [Job::Ask(FanRequest::set(true, &DEFAULT, &DEFAULT))]); }
+#[test] fn accepting_the_risk_is_remembered_and_never_comes_from_a_backup() {
+    let mut r = rig("risk", Settings::default()); assert!(!r.b.engine.settings.accepted_risk); r.act(Do::Accept); assert!(!r.b.view.notice); assert!(std::fs::read_to_string(r.dir.join("settings.json")).unwrap().contains("\"AcceptedRisk\": true"));
+    let theirs = Settings { accepted_risk: true, ..Default::default() }.backup(); let mut n = rig("risk2", Settings::default()); n.act(Do::Restore(theirs)); assert!(!n.b.engine.settings.accepted_risk);
+}
+#[test] fn a_busy_service_is_asked_again_soon_but_a_dead_one_rarely() {
+    let mut r = rig("busy", Settings::default()); r.b.view.service = true; let mut asked = vec![]; // it never answers in time
+    for t in 0..200 { let j = r.tick(1, at(true, 90)); if !modes(&j).is_empty() { asked.push(t); } if j.iter().any(|j| matches!(j, Job::Ask(_))) { r.b.answered(None); assert!(modes(&r.b.jobs()).is_empty(), "never straight away"); } }
+    assert!(asked[0] == 0 && asked[1] <= 12 && asked.len() < 10, "{asked:?}"); while !r.tick(1, at(true, 90)).iter().any(|j| matches!(j, Job::Ask(_))) {} assert_eq!(modes(&r.reply(2, 0, 0)), [(1, 0)], "asked as soon as it wakes");
+}

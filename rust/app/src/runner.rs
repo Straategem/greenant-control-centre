@@ -33,6 +33,13 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
     };
     let mut b = Brain::new(Engine::new(ThisPc::default(), *s, file)); b.view.can = hw::can(); b.view.service = service::installed(); if let Some(w) = warn { b.warn(w.into()); }
     b.view.autostart = hw::autostart::is_on(); let mut button = Button::find(); b.view.button = button.as_ref().map(|b| b.name().unwrap_or("Custom"));
+    let publish = |b: &Brain<ThisPc>| *link.view.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(b.view.clone());
+    // Until the risk notice is accepted, GreenAnt only waits. Nothing on the computer changes.
+    b.view.notice = !b.engine.settings.accepted_risk;
+    while b.view.notice {
+        publish(&b); changed();
+        match rx.recv() { Ok(Msg::Do(Do::Accept)) => b.act(Do::Accept), Ok(Msg::Do(Do::Change(f))) => { f(&mut b.engine.settings); b.view.settings = b.engine.settings.clone(); } Ok(Msg::Do(Do::Quit)) | Err(_) => { link.done.store(true, Ordering::Release); return; } _ => {} }
+    }
     let ask = asker(link.tx.clone()); let paint = painter(link.tx.clone()); _ = paint.send(Paint::Find); let ts = |f: fn() -> Msg| { let tx = link.tx.clone(); thread::spawn(move || _ = tx.send(f())); };
     ts(|| Msg::Health(hw::battery_health())); ts(|| Msg::Drives(hw::drives())); if !b.engine.settings.welcomed { b.act(Do::Scan(false)); b.engine.settings.welcomed = true; }
     let log = dir.join("battery-history.csv"); _ = history::trim(&log, 4_000_000);
@@ -74,7 +81,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
             Job::Autostart(on) => { if !hw::autostart::set(on) { b.view.startup_note = "That couldn't be changed.".into(); } b.view.autostart = hw::autostart::is_on(); }
             Job::SaveBackup(t) => b.view.backup_note = match save_backup(&t) { Some(p) => format!("Saved to {p}"), None => "The backup couldn't be saved.".into() },
         } }
-        *link.view.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(b.view.clone()); if shown { changed(); }
+        publish(&b); if shown { changed(); }
     }
 }
 /// Keeps errors in a small file on this computer. It never goes anywhere, and your user name is left out.

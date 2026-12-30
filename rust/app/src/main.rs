@@ -9,14 +9,14 @@ use std::{path::PathBuf, process::ExitCode, sync::{Arc, OnceLock}};
 #[cfg(not(any(windows, target_os = "macos")))] mod tray { pub struct Tray; impl Tray { pub fn new(_: &eframe::egui::Context) -> Option<Tray> { None } pub fn clicked(&self) -> Option<super::Click> { None } } } // Linux trays need parts many systems lack, so closing quits there
 pub enum Click { Open, Mode(usize), Quit }
 
-struct App { start: std::time::Instant, taken: bool, tray: Option<tray::Tray>, hidden: bool, leaving: bool, w: Window, link: Option<Link>, one: Option<One>, keys: Option<Keys>, theme: String, picture: Option<PathBuf>, frames: u32, focused: bool, minimised: bool, quit: bool }
+struct App { start: std::time::Instant, taken: bool, tray: Option<tray::Tray>, hidden: bool, asked: bool, leaving: bool, w: Window, link: Option<Link>, one: Option<One>, keys: Option<Keys>, theme: String, picture: Option<PathBuf>, frames: u32, focused: bool, minimised: bool, quit: bool }
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         let mut show = self.one.as_ref().is_some_and(One::asked_to_show);
         while let Some(c) = self.tray.as_ref().and_then(tray::Tray::clicked) { match c { Click::Open => show = true, Click::Mode(i) => if let (Some(l), Some(m)) = (&self.link, greenant_core::mode::Mode::from_index(i as i64)) { l.send(Do::Choose(m)); }, Click::Quit => { self.leaving = true; ctx.send_viewport_cmd(ViewportCommand::Visible(true)); ctx.send_viewport_cmd(ViewportCommand::Close); } } }
         if show { self.hidden = false; for c in [ViewportCommand::Visible(true), ViewportCommand::Minimized(false), ViewportCommand::Focus] { ctx.send_viewport_cmd(c); } }
         if ctx.input(|i| i.viewport().close_requested()) && self.tray.is_some() && !self.leaving { self.hidden = true; ctx.send_viewport_cmd(ViewportCommand::CancelClose); ctx.send_viewport_cmd(ViewportCommand::Visible(false)); }
-        let Some(l) = &self.link else { return }; self.w.view = l.view(); let s = &self.w.view.settings;
+        let Some(l) = &self.link else { return }; self.w.view = l.view(); if self.w.view.notice && self.hidden && !self.asked { self.asked = true; self.hidden = false; ctx.send_viewport_cmd(ViewportCommand::Visible(true)); } let s = &self.w.view.settings;
         if s.theme != self.theme { self.theme.clone_from(&s.theme); ctx.set_theme(match s.theme.as_str() { "Light" => egui::ThemePreference::Light, "Dark" => egui::ThemePreference::Dark, _ => egui::ThemePreference::System }); }
         let (focused, minimised) = ctx.input(|i| (i.focused, i.viewport().minimized.unwrap_or(false))); if focused != self.focused { self.focused = focused; l.send(Do::Focus(focused)); } let minimised = minimised || self.hidden; if minimised != self.minimised { self.minimised = minimised; _ = l.tx.send(Msg::Shown(!minimised)); }
         if s.mode_keys && self.keys.is_none() { let l = l.clone(); let (k, taken) = Keys::listen(move |i| if let Some(m) = greenant_core::mode::Mode::from_index(i as i64) { l.send(Do::Choose(m)) }); self.w.keys_note = if taken.is_empty() { String::new() } else { format!("Another program already uses {}.", taken.iter().map(|i| format!("F{}", i + 1)).collect::<Vec<_>>().join(", ")) }; self.keys = Some(k); } else if !s.mode_keys && self.keys.take().is_some() { self.w.keys_note.clear(); }
@@ -26,6 +26,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         self.w.show(ui); let ctx = ui.ctx().clone();
         for o in std::mem::take(&mut self.w.out) { match (o, &self.link) {
+            (Out::Quit, _) => { self.leaving = true; ctx.send_viewport_cmd(ViewportCommand::Close); }
             (Out::Close, _) => ctx.send_viewport_cmd(ViewportCommand::Close), (_, None) => {}
             (Out::Do(d), Some(l)) => l.send(d), (Out::Open(p), _) => { std::thread::spawn(move || hw::open_page(p)); } (Out::RestoreNewest, Some(l)) => l.send(Do::Restore(runner::newest_backup().map(|p| runner::read_file(&p)).unwrap_or_default())),
         } }
@@ -51,7 +52,7 @@ fn main() -> ExitCode {
         _ = ctx.set(cc.egui_ctx.clone()); window::style(&cc.egui_ctx); if pretend { cc.egui_ctx.set_theme(if light { egui::Theme::Light } else { egui::Theme::Dark }); }
         let mut w = Window::default(); w.has_keys = Keys::HERE; if pretend { w.view = Arc::new(demo::view()); } w.logo = icon.map(|i| cc.egui_ctx.load_texture("ant", egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &i.rgba), Default::default()));
         w.go([Page::Overview, Page::Battery, Page::Graphs, Page::Fans, Page::Lighting, Page::Games, Page::Startup, Page::Pc][page.min(7)]); let tray = if pretend || picture.is_some() { None } else { tray::Tray::new(&cc.egui_ctx) }; w.has_tray = tray.is_some(); let hidden = hide && tray.is_some(); if hidden { cc.egui_ctx.send_viewport_cmd(ViewportCommand::Visible(false)); } else if hide { cc.egui_ctx.send_viewport_cmd(ViewportCommand::Minimized(true)); }
-        Ok(Box::new(App { start: std::time::Instant::now(), taken: false, tray, hidden, leaving: false, w, link, one, keys: None, theme: "unset".into(), picture, frames: 0, focused: true, minimised: false, quit: false }))
+        Ok(Box::new(App { start: std::time::Instant::now(), taken: false, tray, hidden, asked: false, leaving: false, w, link, one, keys: None, theme: "unset".into(), picture, frames: 0, focused: true, minimised: false, quit: false }))
     }));
     if let Err(e) = done { if let Some(l) = quitter { l.quit(); } eprintln!("GreenAnt couldn't open its window: {e}"); return ExitCode::FAILURE; } ExitCode::SUCCESS
 }
