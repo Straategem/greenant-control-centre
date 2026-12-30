@@ -36,7 +36,7 @@ jobs:
           A=dist/GreenAnt.app/Contents; mkdir -p $A/MacOS $A/Resources ant.iconset
           lipo -create -output $A/MacOS/greenant target/{x86_64,aarch64}-apple-darwin/release/greenant
           for s in 16 32 128 256; do sips -z $s $s app/ant.png --out ant.iconset/icon_${s}x$s.png >/dev/null; done; iconutil -c icns ant.iconset -o $A/Resources/ant.icns
-          sed "s/VERSION/$(cargo pkgid -p greenant | sed 's/.*[#@]//; s/-.*//')/" app/mac/Info.plist > $A/Info.plist; plutil -lint $A/Info.plist
+          sed "s/VERSION/$(cargo pkgid -p greenant | sed 's/.*[#@]//; s/-.*//')/g" app/mac/Info.plist > $A/Info.plist; plutil -lint $A/Info.plist; ! grep -q VERSION $A/Info.plist
           codesign --force --options runtime --sign - dist/GreenAnt.app && codesign --verify --strict dist/GreenAnt.app
           test "$(dist/GreenAnt.app/Contents/MacOS/greenant --version)" && cd dist && ditto -c -k --keepParent GreenAnt.app GreenAnt-mac.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
