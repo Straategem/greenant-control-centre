@@ -2,16 +2,19 @@
 
 # GreenAnt Control Centre (BETA)
 
-A free, open-source control centre for Windows gaming laptops. Full speed when you're plugged in, and far less power use when you're not.
+A free, open-source control centre for gaming laptops and PCs. Full speed when you're plugged in, and far less power use when you're not.
+
+The app is for Windows 11. On macOS and Linux there is a command line scan so far, and a window is planned.
 
 **Website: [greenant.app](https://greenant.app)**
 
-GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so nothing about you or your PC is collected or shared.
+GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so it collects and shares nothing about you or your PC.
 
 > **Beta (0.2.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 
+- **My PC:** looks over your computer the first time you open it. It lists your main devices and lights, points out faults and old graphics drivers, and shows newer drivers that Windows Update has for your hardware. You choose what to install.
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
 - **Usage graphs:** the last five minutes of graphics, processor, memory, drive, temperature and power. They record while the window is open or one of your games is running, and are never saved.
 - **Four modes:** Battery Saver, Quiet, Balanced and Performance.
@@ -39,6 +42,8 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 
 ## What it can't do yet
 
+- **Install drivers for you.** It opens the right Windows setting or the maker's own driver page.
+- **See lights on memory, motherboards and graphics cards,** or control USB devices without Windows Dynamic Lighting. It lists USB devices that may have lights, so you know what it found.
 - **Graphics power limits, and fans or processor limits on untested models.** These are different on every brand. Keep your maker's app installed for them.
 - **Swap graphics chips instantly.** On most laptops that is a firmware setting that needs a restart. With hybrid graphics turned on, Windows can let the NVIDIA chip sleep by itself.
 - **Temperature and power for AMD or Intel graphics.** Usage still works.
@@ -56,6 +61,16 @@ cd greenant-control-centre
 It installs to `GreenAnt` in your user folder and starts with Windows. The app never asks for admin rights. To remove it, choose **Exit and restore normal settings** from its tray icon, then run `uninstall.ps1` from that folder.
 
 In Battery Saver on battery, the screen turns off after 3 minutes and the laptop sleeps after 10.
+
+## macOS and Linux
+
+The part that scans a computer runs on all three systems, and GitHub tests it on each one. With the .NET 10 SDK:
+
+```
+dotnet run --project cli -c Release -- scan
+```
+
+It changes nothing. Modes, lighting, fans and the window are Windows only for now.
 
 ## Fan, laptop mode, watt limit and charge control (optional)
 
@@ -90,9 +105,9 @@ Found a mistake on the website, [greenant.app](https://greenant.app)? Please ope
 
 ## Contributing
 
-Run the checks before you send a change: `dotnet run --project tests -c Release` and `.\check-privacy.ps1`.
+Run the checks before you send a change: `dotnet run --project tests -c Release`, `dotnet run --project tests-core -c Release` and `.\check-privacy.ps1`.
 
-Support for more laptops is the most useful thing you can add. Please open an issue with your model and what works. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
+Support for more laptops is the most useful thing you can add. Please open an issue with what works, and paste in the report from **My PC**, **Copy report**. It lists models and driver versions, not serial numbers or names. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
 
 Lovingly made by [Straategem](https://github.com/Straategem).
 

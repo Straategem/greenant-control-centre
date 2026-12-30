@@ -23,6 +23,7 @@ sealed class Settings
     public Dictionary<string, LightChoice> Lights { get; set; } = [];  // your colour for each device
     public const int MaxProfiles = 32;
     public Dictionary<string, Dictionary<string, LightChoice>> LightProfiles { get; set; } = [];  // saved sets of the above, by name
+    public bool Welcomed { get; set; }                    // the first look over this PC has been shown
     public LightFollow Follow { get; set; }               // what the light colours follow, if anything
     public List<GameRule> Games { get; set; } = [];       // settings to use while a game runs
     public bool ModeKeys { get; set; }                    // Ctrl + Alt + F1 to F4, off unless you turn it on

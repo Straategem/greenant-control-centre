@@ -3,6 +3,9 @@
 GreenAnt collects nothing and sends nothing.
 
 - It contains no network code: no telemetry, crash reports, update checks or accounts.
+- **Check Windows Update** on the My PC tab asks the Windows Update built into Windows to look for drivers. Windows then contacts Microsoft, as it does for its own updates. This only happens when you press the button. GreenAnt itself connects to nothing.
+- The scan of your PC stays in memory and is never saved. **Copy report** puts it on your clipboard, with models and driver versions but no serial numbers, user names or network addresses. A device you have named yourself could show that name, so read it before you share it.
+- Buttons for driver pages open the maker's site in your own browser, only when you click them.
 - Your settings are stored in `data\settings.json` beside the app, on your PC only.
 - Battery history is **off** unless you turn it on. It is saved to `data\battery-history.csv`, on your PC only. It holds the time, battery level, power draw, mode and graphics state.
 - For games, GreenAnt compares the names of running programs with your list. The names are not saved or sent anywhere. Only the games you add are kept, in `data\settings.json`.

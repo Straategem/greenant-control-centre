@@ -6,7 +6,7 @@ static class Backup
 {
     sealed record Copy(int GreenAnt, Settings? Settings);
     const long Largest = 1_000_000;
-    static readonly string[] ThisPcOnly = [nameof(Settings.SaverActive), nameof(Settings.SavedPlan), nameof(Settings.SavedRefresh), nameof(Settings.SavedBrightness), nameof(Settings.GameRefresh), nameof(Settings.GameLights), nameof(Settings.HealthWarned), nameof(Settings.CareAfterFullCharge)];
+    static readonly string[] ThisPcOnly = [nameof(Settings.SaverActive), nameof(Settings.SavedPlan), nameof(Settings.SavedRefresh), nameof(Settings.SavedBrightness), nameof(Settings.GameRefresh), nameof(Settings.GameLights), nameof(Settings.HealthWarned), nameof(Settings.CareAfterFullCharge), nameof(Settings.Welcomed)];
 
     public static string Write(Settings s)
     {

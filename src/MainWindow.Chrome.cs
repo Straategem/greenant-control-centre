@@ -10,7 +10,7 @@ namespace GreenAnt;
 public partial class MainWindow
 {
     void NavClick(object o, RoutedEventArgs a) { if (_ready) Tabs.SelectedIndex = int.Parse((string)((RadioButton)o).Tag); }
-    public void Go(int tab) => new[] { N0, N1, N2, N3, N4, N5, N6 }[Math.Clamp(tab, 0, 6)].IsChecked = true;
+    public void Go(int tab) => new[] { N0, N1, N2, N3, N4, N5, N6, N7 }[Math.Clamp(tab, 0, 7)].IsChecked = true;
     void MinClick(object o, RoutedEventArgs a) => WindowState = WindowState.Minimized;
     void MaxClick(object o, RoutedEventArgs a) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void CloseClick(object o, RoutedEventArgs a) => Close();

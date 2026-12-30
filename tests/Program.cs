@@ -99,4 +99,9 @@ foreach (var (what, text) in new[] { ("empty", ""), ("not JSON", "hello"), ("ano
 File.WriteAllText(bak, """{"GreenAnt":1,"Settings":{"WattLimits":null,"Follow":77,"Games":null,"Lights":null,"BackgroundApps":null}}"""); Is("a damaged backup is made safe", (Backup.Read(bak)!.WattLimits.Length, Backup.Read(bak)!.Follow), (4, LightFollow.Off));
 Directory.Delete(dir, true);
 
+// The graphics card's words on other kinds of PC
+Is("desktop PC isn't told off", MainWindow.GraphicsText(new(false, true, false), true, false, "").Poor, false); Is("NVIDIA-only laptop is", MainWindow.GraphicsText(new(false, true, false), true, true, "").Poor, true);
+Is("AMD is named", MainWindow.GraphicsText(new(true, true, true, "AMD"), false, true, "").Title, "AMD graphics on, NVIDIA asleep"); Is("one chip", MainWindow.GraphicsText(new(true, false, false), false, true, "").Title, "Graphics");
+Is("tested model", (TestedModels.Has("AFTERSHOCK PC", "Rift 16X"), TestedModels.Has("AFTERSHOCK PC", "Other"), TestedModels.Has(null, null)), (true, false, false));
+
 Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;

@@ -10,7 +10,7 @@ static class Hardware
     public const string BalancedPlan = "381b4222-f694-41f0-9685-ff5bb260df2e";
 
     // ---- battery ----
-    public record Battery(bool OnAc, int Percent, double Watts, double RemainingWh, double FullWh);
+    public record Battery(bool OnAc, int Percent, double Watts, double RemainingWh, double FullWh, bool Present = true);
     static double _fullWh;
     public static Battery ReadBattery()
     {
@@ -26,7 +26,8 @@ static class Hardware
                     _fullWh += Convert.ToDouble(o["FullChargedCapacity"]) / 1000;
         }
         catch (ManagementException) { }
-        return new(ac, (int)Math.Round(ps.BatteryLifePercent * 100), ac ? 0 : watts, remaining, _fullWh);
+        int state = (int)ps.BatteryChargeStatus; bool none = state != 255 && (state & 128) != 0; // 128: no battery, 255: not known yet
+        return new(ac || none, none ? -1 : Math.Clamp((int)Math.Round(ps.BatteryLifePercent * 100), 0, 100), ac ? 0 : watts, remaining, _fullWh, !none);
     }
 
     static List<ManagementBaseObject> Query(string ns, string q)
@@ -116,10 +117,11 @@ static class Hardware
 
     // ---- graphics ----
     /// Read from Plug and Play data, so checking never wakes the NVIDIA chip.
-    public record Graphics(bool IntelPresent, bool NvidiaPresent, bool NvidiaAsleep);
+    /// IntelPresent means the low-power chip inside the processor, from Intel or AMD. Low is its maker.
+    public record Graphics(bool IntelPresent, bool NvidiaPresent, bool NvidiaAsleep, string Low = "Intel");
     public static Graphics ReadGraphics()
     {
-        bool intel = false, nv = false, asleep = false;
+        string low = "Intel"; bool intel = false, nv = false, asleep = false;
         const string cls = "{4d36e968-e325-11ce-bfc1-08002be10318}";
         const uint flags = 0x200 | 0x100; // CLASS | PRESENT
         if (CM_Get_Device_ID_List_Size(out uint len, cls, flags) != 0) return new(false, false, false);
@@ -127,7 +129,7 @@ static class Hardware
         if (CM_Get_Device_ID_List(cls, buf, len, flags) != 0) return new(false, false, false);
         foreach (var id in new string(buf).Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (id.Contains("VEN_8086")) intel = true;
+            if (id.Contains("VEN_8086")) intel = true; if (id.Contains("VEN_1002")) { intel = true; low = "AMD"; }
             if (!id.Contains("VEN_10DE")) continue;
             nv = true;
             if (CM_Locate_DevNode(out uint node, id, 0) != 0) continue;
@@ -136,7 +138,7 @@ static class Hardware
             if (CM_Get_DevNode_Property(node, ref key, out _, data, ref size, 0) == 0 && size >= 8)
                 asleep = BitConverter.ToInt32(data, 4) == 4; // PowerDeviceD3
         }
-        return new(intel, nv, asleep);
+        return new(intel, nv, asleep, low);
     }
 
     // ---- background apps ----

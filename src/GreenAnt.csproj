@@ -29,6 +29,8 @@
     <Resource Include="ant.ico" />
     <Compile Include="..\shared\FanCurve.cs" />
     <Compile Include="..\shared\WattLimit.cs" />
+    <Compile Include="..\shared\TestedModels.cs" />
+    <ProjectReference Include="..\core\GreenAnt.Core.csproj" />
     <InternalsVisibleTo Include="GreenAnt.Tests" />
     <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>

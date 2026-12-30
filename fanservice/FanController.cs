@@ -9,8 +9,6 @@ namespace GreenAnt;
 sealed class FanController : IDisposable
 {
     const int Table = 0x0F00, Size = 96, Zones = 16;
-    // Only laptops someone has tested. Add a model after checking its table layout and restore on real hardware.
-    static readonly (string Maker, string Model)[] Tested = [("AFTERSHOCK PC", "Rift 16X")];
     readonly ManagementObject _wmi; readonly ManagementBaseObject _ask; // kept, because looking it up each time is slow
 
     FanController(ManagementObject wmi) { _wmi = wmi; _ask = wmi.GetMethodParameters("GetSetULong"); }
@@ -22,7 +20,7 @@ sealed class FanController : IDisposable
         why = "This laptop model hasn't been tested with GreenAnt fan control yet.";
         using (var s = new ManagementObjectSearcher("SELECT Manufacturer,Product FROM Win32_BaseBoard"))
         using (var r = s.Get())
-            if (!r.Cast<ManagementObject>().Any(b => Tested.Contains((((string)b["Manufacturer"]).Trim(), ((string)b["Product"]).Trim())))) return null;
+            if (!r.Cast<ManagementObject>().Any(b => TestedModels.Has((b["Manufacturer"] as string)?.Trim(), (b["Product"] as string)?.Trim()))) return null;
         later = true;
         using var q = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM AcpiTest_MULong");
         using var found = q.Get();

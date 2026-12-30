@@ -1,10 +1,10 @@
 name: Check
 on: [push, pull_request]
 permissions: { contents: read }
+env: { DOTNET_CLI_TELEMETRY_OPTOUT: 1 }
 jobs:
   check:
     runs-on: windows-latest
-    env: { DOTNET_CLI_TELEMETRY_OPTOUT: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -13,3 +13,12 @@ jobs:
       - run: dotnet run --project tests -c Release
       - run: ./check-privacy.ps1
         shell: pwsh
+  core:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet run --project tests-core -c Release
+      - run: dotnet run --project cli -c Release -- scan

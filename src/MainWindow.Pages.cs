@@ -18,7 +18,7 @@ public partial class MainWindow
         if (Tabs.SelectedIndex == 1) await ShowBatteryPage(); else if (Tabs.SelectedIndex == 2) await ShowFans(await FanClient.Ask(new("status")));
     }
     /// These pages have controls you may be using, so they are only drawn again when you open them.
-    async Task OpenPage() { if (Tabs.SelectedIndex == 4) ListGames(); else if (Tabs.SelectedIndex == 5) await ShowStartup(); else await RefreshPage(); }
+    async Task OpenPage() { if (Tabs.SelectedIndex == 4) ListGames(); else if (Tabs.SelectedIndex == 5) await ShowStartup(); else if (Tabs.SelectedIndex == 7) await ShowMyPc(); else await RefreshPage(); }
 
     // ---- battery ----
     async Task ShowBatteryPage()
@@ -26,7 +26,7 @@ public partial class MainWindow
         var (b, g, apps, report, check, busy) = await Task.Run(() => { var b = Hardware.ReadBattery(); return (b, Hardware.ReadGraphics(), _nvApps.Read(), BatteryReport.Read(_e.HistoryFile, b.FullWh), GraphicsCheck.Read(), _busyApps.Read()); }); ShowBusy(busy); ShowSwitchCheck(g, check);
         AwakeRows.Children.Clear();
         AwakeNote.Text = !g.NvidiaPresent ? "This laptop has no NVIDIA chip switched on." : g.NvidiaAsleep ? "Nothing. The NVIDIA chip is asleep."
-            : !g.IntelPresent ? "It can't sleep in this setup, because it runs every screen. Once Intel graphics are on, the programs below are the ones to look at." : "Close these, or set them to Power saving in Windows Settings > System > Display > Graphics. A screen plugged into the NVIDIA chip also keeps it awake.";
+            : !g.IntelPresent ? "It can't sleep in this setup, because it runs every screen. Once the hybrid graphics mode is on, the programs below are the ones to look at." : "Close these, or set them to Power saving in Windows Settings > System > Display > Graphics. A screen plugged into the NVIDIA chip also keeps it awake.";
         if (g.NvidiaPresent && !g.NvidiaAsleep) foreach (var x in apps.Take(12)) AwakeRows.Children.Add(Line(x.Name, $"{x.Use:0}%   {x.MemoryMb:0} MB"));
         ReportRows.Children.Clear();
         int total = report.Sum(r => r.Minutes);
@@ -48,7 +48,8 @@ public partial class MainWindow
     async Task ShowFans(FanStatus? s)
     {
         _fan = s; bool ok = s is { Supported: true }; FanPanel.IsEnabled = ok; FanPanel.Opacity = ok ? 1 : .4;
-        if (s == null) FanNote.Text = await Task.Run(() => FanClient.Installed) ? "The GreenAnt fan service isn't answering." : "Fan control is an optional extra that needs admin approval once. To add it, run install-fan-control.ps1 from the GreenAnt download.";
+        if (s == null && !TestedModel) FanNote.Text = "Nobody has tested fan control on this model yet, so GreenAnt leaves its fans alone. To help add it, copy the report from the My PC tab into an issue on GitHub.";
+        else if (s == null) FanNote.Text = await Task.Run(() => FanClient.Installed) ? "The GreenAnt fan service isn't answering." : "Fan control is an optional extra that needs admin approval once. To add it, run install-fan-control.ps1 from the GreenAnt download.";
         else FanNote.Text = !ok ? s.Message : (s.Applied ? "Your curves are controlling the fans." : "The laptop is controlling the fans.") + (_fanEdited ? " You have changes that aren't in use yet." : "") + (s.Message == "" ? "" : " " + s.Message);
         if (ok)
         {
@@ -81,7 +82,7 @@ public partial class MainWindow
     void StartLights()
     {
         _lights.Arrived += l => Dispatcher.BeginInvoke(() => { if (!l.NeedsFocus || IsActive) Send(l, false); }); // put your colour back on a device that was just plugged in
-        _lights.Changed += () => Dispatcher.BeginInvoke(ListLights); _lights.Failed += m => Dispatcher.BeginInvoke(() => LightNote.Text = "Couldn't change " + m);
+        _lights.Changed += () => Dispatcher.BeginInvoke(() => { ListLights(); ShowGear(); }); _lights.Failed += m => Dispatcher.BeginInvoke(() => LightNote.Text = "Couldn't change " + m);
         Activated += (_, _) => { foreach (var l in _lights.All) if (l.NeedsFocus) Send(l, false); };
         Task.Run(_lights.Start);
     }

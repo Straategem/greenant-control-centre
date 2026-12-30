@@ -107,6 +107,7 @@ public partial class MainWindow
     {
         if (DateTime.Now - _healthRead > TimeSpan.FromMinutes(30)) { _healthRead = DateTime.Now; _health = await Task.Run(BatteryHealth.Read); }
         if (_care < 0 && DateTime.Now - _careRead > TimeSpan.FromSeconds(20)) { _careRead = DateTime.Now; if (await Task.Run(() => FanClient.Installed) && await FanClient.Ask(new("status")) is { Supported: true } s) _care = s.ChargeCare; } // the service can be busy, so keep asking
+        if (_percent < 0 && _health == null) { HealthWarn.Visibility = Visibility.Collapsed; return; }
         if (_health is not { } h) { HealthBig.Text = "–"; HealthNote.Text = "This battery doesn't report its original capacity."; HealthWarn.Visibility = Visibility.Collapsed; return; }
         int level = BatteryHealth.Level(h.Percent); HealthBig.Text = $"{h.Percent}%"; HealthBar.Set(h.Percent);
         HealthBig.SetResourceReference(ForegroundProperty, level > 0 ? "Amber" : "Ink"); HealthBar.SetResourceReference(Bar.FillProperty, level > 0 ? "Amber" : "Green");
