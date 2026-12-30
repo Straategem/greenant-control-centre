@@ -15,7 +15,11 @@
       <Button x:Name="DonateBtn" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Opens Ko-fi in your browser" AutomationProperties.Name="Donate on Ko-fi" Click="DonateClick">
         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xEB52;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource Green}" FontSize="13" VerticalAlignment="Center" Margin="0,1,7,0"/><TextBlock Text="Donate"/></StackPanel></Button>
     </DockPanel>
-    <TextBlock x:Name="Last" DockPanel.Dock="Bottom" Style="{StaticResource Note}" FontSize="12" Margin="24,0,24,12"/>
+    <DockPanel DockPanel.Dock="Bottom" Margin="24,0,20,10">
+      <Button x:Name="BugBtn" DockPanel.Dock="Right" Content="Report a bug" FontSize="12" Padding="10,4" Margin="8,0,0,0" ToolTip="Opens the bug form on GitHub in your browser. Nothing is sent from GreenAnt." Click="BugClick"/>
+      <Button x:Name="SupportBtn" DockPanel.Dock="Right" Content="Support" FontSize="12" Padding="10,4" ToolTip="Opens GreenAnt's help page on GitHub in your browser" Click="SupportClick"/>
+      <TextBlock x:Name="Last" Style="{StaticResource Note}" FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0"/>
+    </DockPanel>
     <TabControl x:Name="Tabs" Background="Transparent" Foreground="{DynamicResource Ink}" BorderThickness="0" Padding="0" Margin="22,8,22,12" SelectionChanged="TabChanged">
       <TabItem Header="Overview" Visibility="Collapsed"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
         <Border Background="{DynamicResource Card}" CornerRadius="14" Padding="6"><StackPanel><UniformGrid Columns="4">

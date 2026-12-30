@@ -1,0 +1,14 @@
+name: Get help
+description: Ask a question about using GreenAnt
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Please leave out names, email addresses and anything else private."
+  - type: textarea
+    id: question
+    attributes: { label: What do you need help with? }
+    validations: { required: true }
+  - type: input
+    id: computer
+    attributes: { label: Your computer, placeholder: Maker and model, and Windows, macOS or Linux version }

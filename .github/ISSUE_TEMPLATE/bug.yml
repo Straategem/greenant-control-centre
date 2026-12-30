@@ -1,0 +1,21 @@
+name: Report a bug
+description: Something in GreenAnt isn't working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Please leave out names, email addresses and anything else private."
+  - type: textarea
+    id: what
+    attributes: { label: What went wrong?, description: What did you do, what happened, and what did you expect? }
+    validations: { required: true }
+  - type: input
+    id: computer
+    attributes: { label: Your computer, placeholder: Maker and model, and Windows, macOS or Linux version }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: GreenAnt version }
+  - type: textarea
+    id: report
+    attributes: { label: Anything else?, description: "Optional. On the My PC tab, Copy report gives your device and driver names, with no serial numbers." }
