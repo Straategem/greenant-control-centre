@@ -28,7 +28,7 @@ fn is(o: &[Out], f: impl Fn(&Do) -> bool) -> bool { o.iter().any(|x| matches!(x,
     { let b = h.get_all_by_role(Role::TextInput).last().unwrap(); b.focus(); b.type_text("x"); } h.run_steps(3); assert!(!is(&h.state().out, |d| matches!(d, Do::Light(..))), "a half-typed code must not be sent");
 }
 #[test] fn games_startup_and_pc() {
-    let mut h = page(Page::Games); assert_eq!(after(press(&mut h, "Add")).games.last().unwrap().exe, "browser"); assert_eq!(after(press(&mut h, "Remove")).games.len(), 1); let mut h = page(Page::Startup); assert!(is(&press(&mut h, "Game launcher"), |d| matches!(d, Do::Startup(a, false) if a.label == "Game launcher"))); assert!(is(&press(&mut h, "Save a backup"), |d| matches!(d, Do::Backup))); assert!(matches!(press(&mut h, "Restore the newest backup").as_slice(), [Out::RestoreNewest]));
+    let mut h = page(Page::Games); assert_eq!(after(press(&mut h, "Add")).games.last().unwrap().exe, "browser"); assert_eq!(after(press(&mut h, "Remove")).games.len(), 1); let mut h = page(Page::Startup); assert!(is(&press(&mut h, "Game launcher"), |d| matches!(d, Do::Startup(a, false) if a.label == "Game launcher"))); assert!(is(&press(&mut h, "Start GreenAnt when I sign in"), |d| matches!(d, Do::Autostart(true)))); assert!(is(&press(&mut h, "Save a backup"), |d| matches!(d, Do::Backup))); assert!(matches!(press(&mut h, "Restore the newest backup").as_slice(), [Out::RestoreNewest]));
     let mut h = page(Page::Pc); assert!(is(&press(&mut h, "Scan again"), |d| matches!(d, Do::Scan(false)))); if cfg!(windows) { assert!(is(&press(&mut h, "Check Windows Update"), |d| matches!(d, Do::Scan(true)))); }
 }
 #[test] fn fan_curves_are_always_safe() {

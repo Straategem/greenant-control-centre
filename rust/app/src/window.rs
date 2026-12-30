@@ -87,7 +87,7 @@ impl Window {
         ui.columns(2, |c| {
             card(&mut c[0], "Battery", |ui| { let b = &v.battery; match b.percent { None => note(ui, "No battery found."), Some(n) => { draw::big(ui, format!("{n}%"), 46.0); note(ui, battery_line(v)); if let Some(h) = &v.health && h.level() != Wear::Fine { warn(ui, format!("Your battery holds {}% of its original charge.", h.percent())); } } } });
             card(&mut c[1], "Graphics and controls", |ui| {
-                note(ui, graphics_line(v)); ui.add_space(6.0); if let Some(b) = v.button { self.tick(ui, v.settings.follow_button, "Link with the performance button", |s, x| s.follow_button = x); note(ui, format!("The laptop is in {b}.")); }
+                note(ui, graphics_line(v)); ui.add_space(6.0); if let Some(b) = v.fans.as_ref().filter(|f| f.supported).and_then(|f| ["Office", "Balance", "Turbo", "Custom"].get(usize::try_from(f.laptop_mode).ok()?).copied()).or(v.button) { self.tick(ui, v.settings.follow_button, "Link with the performance button", |s, x| s.follow_button = x); note(ui, format!("The laptop is in {b}.")); }
                 if self.has_keys { self.tick(ui, v.settings.mode_keys, "Ctrl + Alt + F1 to F4 change mode", |s, x| s.mode_keys = x); if !self.keys_note.is_empty() { warn(ui, self.keys_note.clone()); } }
             });
         });
@@ -180,6 +180,7 @@ impl Window {
     fn startup(&mut self, ui: &mut Ui, v: &View) {
         if !v.startup_note.is_empty() { warn(ui, v.startup_note.clone()); }
         ui.columns(2, |c| {
+            card(&mut c[0], "GreenAnt", |ui| { let mut on = v.autostart; if check(ui, &mut on, "Start GreenAnt when I sign in").changed() { self.act(Do::Autostart(on)); } note(ui, "It starts quietly and looks after your battery in the background."); });
             card(&mut c[0], "Starts for you", |ui| { note(ui, "Fewer means a faster start and longer battery life."); for a in v.startup.iter().filter(|a| a.mine) { let mut on = a.on; if check(ui, &mut on, &a.label).on_hover_text(&a.place).changed() { self.act(Do::Startup(a.clone(), on)); } } if !v.startup.iter().any(|a| a.mine) { note(ui, "Nothing found."); } });
             card(&mut c[1], "Starts for everyone on this computer", |ui| { note(ui, "These need an administrator, so change them in your system's settings."); for a in v.startup.iter().filter(|a| !a.mine) { ui.label(format!("{}{}", a.label, if a.on { "" } else { " (off)" })); } if !v.startup.iter().any(|a| !a.mine) { note(ui, "Nothing found."); } });
             card(&mut c[1], "Your GreenAnt settings", |ui| { note(ui, "Save your modes, games and lighting to a file in your home folder. Fan curves and the charge limit aren't included."); ui.horizontal_wrapped(|ui| { if ui.button("Save a backup").clicked() { self.act(Do::Backup); } if ui.button("Restore the newest backup").clicked() { self.out.push(Out::RestoreNewest); } }); note(ui, if v.backup_note.is_empty() { "You can also drop a backup file on this window." } else { &v.backup_note }); });

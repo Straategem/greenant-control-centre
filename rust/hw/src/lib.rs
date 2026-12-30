@@ -1,6 +1,7 @@
 //! Everything that reads or changes a real computer. Nothing here needs admin rights, and nothing connects to a network.
 use greenant_core::{battery::Health, pc::{Offer, Pc}};
 
+pub mod autostart;
 pub mod button;
 pub mod keys;
 pub mod lights;

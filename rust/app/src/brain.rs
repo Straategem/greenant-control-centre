@@ -13,7 +13,7 @@ pub struct View {
     pub settings: Settings, pub mode: Mode0, pub last: String, pub battery: Battery, pub health: Option<Health>, pub graphics: Graphics, pub can: Can, pub sample: Sample, pub past: VecDeque<Sample>,
     pub service: bool, pub fans: Option<FanStatus>, pub button: Option<&'static str>, pub lights: Vec<Light>, pub looked_for_lights: bool, pub light_problem: String, pub playing: Option<String>,
     pub pc: Option<Pc>, pub offers: Vec<Offer>, pub scanning: bool, pub scan_note: String, pub startup: Vec<Startup>, pub startup_note: String, pub busy: Vec<Busy>, pub on_nvidia: Vec<OnNvidia>, pub running: Vec<String>, pub report: Vec<history::Row>, pub drives: Vec<Drive>, pub switch: Switch,
-    pub warnings: Vec<String>, pub backup_note: String, pub refresh: Option<i32>, pub brightness: Option<i32>,
+    pub warnings: Vec<String>, pub backup_note: String, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>,
 }
 /// Mode has no natural default, so the view starts at Balanced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct Mode0(pub Mode);
@@ -21,10 +21,10 @@ impl Default for Mode0 { fn default() -> Self { Mode0(Mode::Balanced) } }
 
 type Change = Box<dyn FnOnce(&mut Settings) + Send>;
 /// What you asked for in the window.
-pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Page(Page), Focus(bool), Quit }
+pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Page(Page), Focus(bool), Quit }
 /// What the runner should do next.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Job { Ask(FanRequest), Paint { id: String, colour: Rgb, percent: i32, keep: bool }, Tell(String), Log(String), Scan(bool), Startup(Startup, bool), SaveBackup(String) }
+pub enum Job { Ask(FanRequest), Paint { id: String, colour: Rgb, percent: i32, keep: bool }, Tell(String), Log(String), Scan(bool), Startup(Startup, bool), Autostart(bool), SaveBackup(String) }
 #[derive(Clone, Debug, Default)]
 pub struct Reading { pub battery: Battery, pub graphics: Graphics, pub sample: Sample, pub pressed: Option<Mode>, pub running: Option<HashSet<String>>, pub unix_seconds: u64 }
 
@@ -58,6 +58,7 @@ impl<M: Machine> Brain<M> {
             Do::Backup => self.jobs.push(Job::SaveBackup(self.s().backup())),
             Do::Restore(text) => match greenant_core::settings::read_backup(&text) { Some(b) => { let ac = self.ac(); self.engine.use_backup(b, ac); self.painted.clear(); self.view.backup_note = "Your settings are back.".into(); } None => self.view.backup_note = "That file isn't a GreenAnt backup, so nothing was changed.".into() },
             Do::Dismiss(i) => if i < self.view.warnings.len() { self.view.warnings.remove(i); },
+            Do::Autostart(on) => self.jobs.push(Job::Autostart(on)),
             Do::Page(p) => self.page = p,
             Do::Focus(f) => { if f && !self.focused { let shared: Vec<_> = self.view.lights.iter().filter(|l| l.needs_focus).map(|l| l.id.clone()).collect(); for id in shared { self.painted.remove(&id); } } self.focused = f; }
             Do::Quit => self.quit(),

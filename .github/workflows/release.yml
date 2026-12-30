@@ -1,0 +1,56 @@
+# Builds the downloads for all three systems from the public code, on GitHub's own machines, with proof of where each file came from.
+name: Release
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-22.04, name: linux } # an older system, so it also runs on older Linux versions
+          - { os: macos-latest, name: mac }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: rust, shell: bash } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: cargo test --workspace --locked
+      - if: matrix.name != 'mac'
+        run: cargo build --release --locked -p greenant
+      - if: matrix.name == 'windows'
+        run: |
+          mkdir -p dist/GreenAnt && cp target/release/greenant.exe dist/GreenAnt/GreenAnt.exe && cp ../LICENSE ../PRIVACY.md dist/GreenAnt/
+          cd dist && 7z a -tzip GreenAnt-windows.zip GreenAnt
+      - if: matrix.name == 'linux'
+        run: |
+          mkdir -p dist/greenant && cp target/release/greenant app/ant.png app/linux/install.sh ../LICENSE ../PRIVACY.md dist/greenant/ && chmod +x dist/greenant/install.sh
+          cd dist && tar czf GreenAnt-linux.tar.gz greenant
+      - if: matrix.name == 'mac'
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          for t in x86_64-apple-darwin aarch64-apple-darwin; do cargo build --release --locked -p greenant --target $t; done
+          A=dist/GreenAnt.app/Contents; mkdir -p $A/MacOS $A/Resources ant.iconset
+          lipo -create -output $A/MacOS/greenant target/{x86_64,aarch64}-apple-darwin/release/greenant
+          for s in 16 32 128 256; do sips -z $s $s app/ant.png --out ant.iconset/icon_${s}x$s.png >/dev/null; done; iconutil -c icns ant.iconset -o $A/Resources/ant.icns
+          sed "s/VERSION/$(cargo pkgid -p greenant | sed 's/.*[#@]//; s/-.*//')/" app/mac/Info.plist > $A/Info.plist; plutil -lint $A/Info.plist
+          codesign --force --options runtime --sign - dist/GreenAnt.app && codesign --verify --strict dist/GreenAnt.app
+          test "$(dist/GreenAnt.app/Contents/MacOS/greenant --version)" && cd dist && ditto -c -k --keepParent GreenAnt.app GreenAnt-mac.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "${{ matrix.name }}", path: "rust/dist/GreenAnt-*", if-no-files-found: error }
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with: { path: files, merge-multiple: true }
+      - run: cd files && sha256sum GreenAnt-* | tee SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with: { subject-path: "files/GreenAnt-*" }
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "GreenAnt $GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }

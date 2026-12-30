@@ -18,7 +18,11 @@ impl Link {
 /// `changed` is called when there's something new to show.
 pub fn start(dir: PathBuf, changed: impl Fn() + Send + 'static) -> std::io::Result<Link> {
     let (tx, rx) = channel(); let link = Link { tx, view: Arc::default(), done: Arc::default() }; let mine = link.clone();
-    thread::Builder::new().name("brain".into()).spawn(move || work(&dir, &mine, &rx, &changed))?; Ok(link)
+    thread::Builder::new().name("brain".into()).spawn(move || {
+        let log = dir.join("errors.log"); let old = std::panic::take_hook(); std::panic::set_hook(Box::new(move |i| { note_error(&log, &i.to_string()); old(i); }));
+        for _ in 0..4 { if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&dir, &mine, &rx, &changed))).is_ok() { return; } thread::sleep(Duration::from_secs(1)); } // the settings on disk hold the way back, so starting again is safe
+        mine.done.store(true, Ordering::Release);
+    })?; Ok(link)
 }
 fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
     let mut file = dir.join("settings.json"); let mut warn = None;
@@ -28,7 +32,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
         Loaded::Unreadable(s) => { file = dir.join("settings-new.json"); warn = Some("Your settings file couldn't be read, so GreenAnt is using fresh settings and leaving that file alone."); s }
     };
     let mut b = Brain::new(Engine::new(ThisPc::default(), *s, file)); b.view.can = hw::can(); b.view.service = service::installed(); if let Some(w) = warn { b.warn(w.into()); }
-    let mut button = Button::find(); b.view.button = button.as_ref().map(|b| b.name().unwrap_or("Custom"));
+    b.view.autostart = hw::autostart::is_on(); let mut button = Button::find(); b.view.button = button.as_ref().map(|b| b.name().unwrap_or("Custom"));
     let ask = asker(link.tx.clone()); let paint = painter(link.tx.clone()); _ = paint.send(Paint::Find); let ts = |f: fn() -> Msg| { let tx = link.tx.clone(); thread::spawn(move || _ = tx.send(f())); };
     ts(|| Msg::Health(hw::battery_health())); ts(|| Msg::Drives(hw::drives())); if !b.engine.settings.welcomed { b.act(Do::Scan(false)); b.engine.settings.welcomed = true; }
     let log = dir.join("battery.csv"); _ = history::trim(&log, 4_000_000);
@@ -67,10 +71,16 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
             Job::Log(l) => add_line(&log, &l),
             Job::Scan(false) => ts(|| Msg::Scanned(hw::scan())), Job::Scan(true) => ts(|| Msg::Offers(hw::driver_offers(true))),
             Job::Startup(a, on) => { let tx = link.tx.clone(); thread::spawn(move || { let ok = hw::set_startup(&a, on); _ = tx.send(Msg::Startup(hw::startup_apps(), if ok { String::new() } else { format!("{} couldn't be changed.", a.label) })); }); }
+            Job::Autostart(on) => { if !hw::autostart::set(on) { b.view.startup_note = "That couldn't be changed.".into(); } b.view.autostart = hw::autostart::is_on(); }
             Job::SaveBackup(t) => b.view.backup_note = match save_backup(&t) { Some(p) => format!("Saved to {p}"), None => "The backup couldn't be saved.".into() },
         } }
         *link.view.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(b.view.clone()); if shown { changed(); }
     }
+}
+/// Keeps errors in a small file on this computer. It never goes anywhere, and your user name is left out.
+pub fn note_error(log: &Path, text: &str) {
+    let text = match home().and_then(|h| h.to_str().map(String::from)).filter(|h| h.len() > 3) { Some(h) => text.replace(&h, "~"), None => text.into() }; if fs::metadata(log).is_ok_and(|m| m.len() > 200_000) { _ = fs::remove_file(log); }
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(log) { let d = Date::today(); _ = writeln!(f, "{}-{:02}-{:02} {} {text}", d.year, d.month, d.day, env!("CARGO_PKG_VERSION")); }
 }
 fn extras(b: &mut Brain<ThisPc>, programs: &mut Programs, awake: &mut KeepingAwake, log: &Path) {
     match b.page {
