@@ -11,12 +11,14 @@ public partial class MainWindow
     int[] _cpu = FanCurve.MakeSafe(null, FanCurve.CpuFloor), _gpu = FanCurve.MakeSafe(null, FanCurve.GpuFloor); bool _onGpu, _curvesLoaded, _fanEdited; FanStatus? _fan;
 
     Brush B(string key) => (Brush)FindResource(key);
-    async void TabChanged(object o, SelectionChangedEventArgs a) { if (!_ready || !ReferenceEquals(a.OriginalSource, Tabs)) return; await RefreshPage(); }
+    async void TabChanged(object o, SelectionChangedEventArgs a) { if (!_ready || !ReferenceEquals(a.OriginalSource, Tabs)) return; await OpenPage(); }
     /// Each tab reads its own data, and only while it's open.
     async Task RefreshPage()
     {
         if (Tabs.SelectedIndex == 1) await ShowBatteryPage(); else if (Tabs.SelectedIndex == 2) await ShowFans(await FanClient.Ask(new("status")));
     }
+    /// These pages have controls you may be using, so they are only drawn again when you open them.
+    async Task OpenPage() { if (Tabs.SelectedIndex == 4) ListGames(); else if (Tabs.SelectedIndex == 5) await ShowStartup(); else await RefreshPage(); }
 
     // ---- battery ----
     async Task ShowBatteryPage()

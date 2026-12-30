@@ -17,6 +17,9 @@ static class App
         using var one = new Mutex(true, @"Local\GreenAntControlCentre", out bool first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\GreenAntControlCentre.Show");
         if (!first) { show.Set(); return; }
+        // One failed reading must not stop the app from giving your settings back. Too many in a minute and it closes; the way back is on disk.
+        app.DispatcherUnhandledException += (_, a) => a.Handled = ErrorLog.Note(a.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) ErrorLog.Note(x); };
         var w = new MainWindow(preview: false);
         var wait = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(w.Reveal), null, -1, false);
         if (!args.Contains("--hidden")) w.Reveal();

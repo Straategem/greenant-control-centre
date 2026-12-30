@@ -5,6 +5,8 @@ GreenAnt collects nothing and sends nothing.
 - It contains no network code: no telemetry, crash reports, update checks or accounts.
 - Your settings are stored in `data\settings.json` beside the app, on your PC only.
 - Battery history is **off** unless you turn it on. It is saved to `data\battery-history.csv`, on your PC only. It holds the time, battery level, power draw, mode and graphics state.
+- For games, GreenAnt compares the names of running programs with your list. The names are not saved or sent anywhere. Only the games you add are kept, in `data\settings.json`.
+- If something goes wrong, the details go in `data\errors.log`, on your PC only. You can read or delete it at any time.
 - The Donate button opens the project's Ko-fi page in your own browser, only when you click it. GreenAnt sends nothing, and Ko-fi's own privacy policy applies there.
 - Battery health is read from the battery when needed. Only the last warning level is saved, in your settings.
 - Colours you choose for Windows Dynamic Lighting devices are also saved in Windows' own lighting settings.

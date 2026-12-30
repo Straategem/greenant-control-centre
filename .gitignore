@@ -2,6 +2,7 @@ bin/
 obj/
 out/
 out-service/
+out-tests/
 data/
 *.user
 .vs/

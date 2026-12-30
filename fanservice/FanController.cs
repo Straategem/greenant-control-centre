@@ -15,19 +15,24 @@ sealed class FanController : IDisposable
 
     FanController(ManagementObject wmi) { _wmi = wmi; _ask = wmi.GetMethodParameters("GetSetULong"); }
 
-    public static FanController? Open(out string why)
+    /// Later: the controller may simply not be ready yet. The maker's own service sets it up some time after Windows starts.
+    public static FanController? Open(out string why, out bool later)
     {
+        later = false;
         why = "This laptop model hasn't been tested with GreenAnt fan control yet.";
         using (var s = new ManagementObjectSearcher("SELECT Manufacturer,Product FROM Win32_BaseBoard"))
         using (var r = s.Get())
             if (!r.Cast<ManagementObject>().Any(b => Tested.Contains((((string)b["Manufacturer"]).Trim(), ((string)b["Product"]).Trim())))) return null;
+        later = true;
         using var q = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM AcpiTest_MULong");
         using var found = q.Get();
         if (found.Cast<ManagementObject>().FirstOrDefault() is not { } o) { why = "The laptop's fan interface wasn't found."; return null; }
         var c = new FanController(o);
         // 0x078E bit 6: supports curve tables. 0x07C6 bit 2: the table is in use.
-        if ((c.Read(0x078E) & 0x40) != 0 && (c.Read(0x07C6) & 0x04) != 0 && LooksValid(c.ReadTable())) { why = ""; return c; }
-        c.Dispose(); why = "The fan controller isn't in the state GreenAnt expects, so it was left alone."; return null;
+        bool ok = false;
+        try { ok = (c.Read(0x078E) & 0x40) != 0 && (c.Read(0x07C6) & 0x04) != 0 && LooksValid(c.ReadTable()); } finally { if (!ok) c.Dispose(); }
+        if (ok) { why = ""; return c; }
+        why = "The fan controller isn't ready yet, so it was left alone. GreenAnt keeps checking."; return null;
     }
 
     public (int CpuTemp, int GpuTemp, int Rpm1, int Rpm2, int Pct1, int Pct2) Live() =>

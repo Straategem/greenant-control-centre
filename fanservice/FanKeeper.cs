@@ -11,20 +11,18 @@ sealed class FanKeeper : IDisposable
         public byte[]? Original { get; set; } public byte[]? Ours { get; set; }
         public bool Writing { get; set; } // true from just before a write until it's confirmed, so a crash can't hide a half-written curve
     }
-    readonly string _file; readonly object _lock = new(); readonly FanController? _fan; readonly Thread? _worker; readonly AutoResetEvent _wake = new(false); readonly Queue<DateTime> _retakes = new();
-    State _s = new(); string _message = ""; volatile bool _applied, _changed = true, _stop;
+    readonly string _file; readonly object _lock = new(); volatile FanController? _fan; readonly Thread _worker; readonly AutoResetEvent _wake = new(false); readonly Queue<DateTime> _retakes = new();
+    State _s = new(); string _message = "Checking the fan controller."; volatile bool _applied, _changed = true, _stop;
 
     public FanKeeper(string folder)
     {
         Directory.CreateDirectory(folder); _file = Path.Combine(folder, "fan.json");
         try { if (File.Exists(_file)) _s = JsonSerializer.Deserialize<State>(File.ReadAllText(_file)) ?? new(); } catch (JsonException) { }
-        try { _fan = FanController.Open(out _message); } catch (Exception e) when (e is System.Management.ManagementException or IOException) { _message = "The fan controller couldn't be read: " + e.Message; }
-        if (_fan == null) return;
         _worker = new(Work) { IsBackground = true, Name = "Fans" }; _worker.Start();
     }
     public FanStatus Handle(FanRequest r)
     {
-        if (_fan == null) return new(false, _message);
+        if (_fan == null) lock (_lock) return new(false, _message);
         if (r.Cmd == "set")
         {
             lock (_lock) { _s.Cpu = FanCurve.MakeSafe(r.Cpu, FanCurve.CpuFloor); _s.Gpu = FanCurve.MakeSafe(r.Gpu, FanCurve.GpuFloor); _s.Enabled = r.Enabled; _message = ""; _retakes.Clear(); Save(); _again = _busy; _changed = true; }
@@ -41,8 +39,23 @@ sealed class FanKeeper : IDisposable
         var l = default((int CpuTemp, int GpuTemp, int Rpm1, int Rpm2, int Pct1, int Pct2)); Guard(() => l = _fan.Live());
         lock (_lock) return new(true, _changed && _message == "" ? "Changing the fan curve. This can take half a minute." : _message, _s.Enabled, _applied && !_changed, l.CpuTemp, l.GpuTemp, l.Rpm1, l.Rpm2, l.Pct1, l.Pct2, _s.Cpu, _s.Gpu, mode, care, watts);
     }
+    /// Right after Windows starts the controller often isn't ready, so keep looking: often at first, then once a minute.
+    bool Connect()
+    {
+        for (int i = 0; !_stop; i++)
+        {
+            string why; bool later = true; FanController? f = null;
+            try { f = FanController.Open(out why, out later); }
+            catch (Exception e) when (e is System.Management.ManagementException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { why = "The fan controller couldn't be read: " + e.Message; later = true; }
+            lock (_lock) _message = why; if (f != null) { _fan = f; return true; }
+            if (!later) return false;
+            _wake.WaitOne(i < 60 ? 5_000 : 60_000);
+        }
+        return false;
+    }
     void Work()
     {
+        if (!Connect()) return;
         while (!_stop)
         {
             if (_stock >= 0) 
@@ -115,5 +128,5 @@ sealed class FanKeeper : IDisposable
     void Guard(Action a) { try { a(); } catch (Exception e) when (e is System.Management.ManagementException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { lock (_lock) _message = "The fan controller had a problem: " + e.Message; } }
     void Save() { File.WriteAllText(_file + ".tmp", JsonSerializer.Serialize(_s)); File.Move(_file + ".tmp", _file, true); }
     /// Waits for any write to finish, then gives the fans back.
-    public void Dispose() { _stop = true; _wake.Set(); _worker?.Join(); if (_fan == null) return; Guard(OwnLimit); Guard(GiveBack); _fan.Dispose(); }
+    public void Dispose() { _stop = true; _wake.Set(); _worker.Join(); if (_fan == null) return; Guard(OwnLimit); Guard(GiveBack); _fan.Dispose(); }
 }

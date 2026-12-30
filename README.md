@@ -23,6 +23,11 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **RGB lighting:** finds your lights by itself, shows a picture of each device in its colour, and sets each one separately with a colour picker. Works with devices that support Windows Dynamic Lighting, and with the ITE keyboard and light bar controllers built into some Uniwill/Tongfang laptops.
 - **Lighting profiles:** save the colours and brightness of all your lights under a name, and switch between them.
 - **Custom fan curves (optional, tested models only):** drag the points to set your own curve. See below.
+- **Game profiles:** pick a mode, lighting profile and screen rate for each game. They switch on while it runs and back off when you quit, only while plugged in. GreenAnt looks at program names only and never touches the game.
+- **Heat warnings:** tells you when the processor or graphics card stays too hot, not on short spikes. Processor temperature needs a tested model with the optional service.
+- **Drive health:** warns you if Windows thinks a built-in drive is failing.
+- **Mode shortcuts (optional):** Ctrl + Alt + F1 to F4. GreenAnt only hears those four combinations.
+- **Startup apps:** switch off programs that start with Windows, using the same setting as Task Manager, so nothing is deleted.
 - **Light and dark modes.**
 - **Performance button:** follows the button, and on tested models with the optional service also sets the laptop's own mode and the button's light. Works on some Uniwill/Tongfang-built laptops (sold by AfterShock, XMG, Eluktronics and others) when the maker's software is installed.
 
@@ -71,7 +76,13 @@ See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md). To check for networ
 
 GreenAnt is free. If it helps you, you can [donate on Ko-fi](https://ko-fi.com/straategem). The Donate button in the app opens the same page in your browser, only when you click it.
 
+## What's next
+
+See [BACKLOG.md](BACKLOG.md) for finished work, plans and known problems.
+
 ## Contributing
+
+Run the checks before you send a change: `dotnet run --project tests -c Release` and `.\check-privacy.ps1`.
 
 Support for more laptops is the most useful thing you can add. Please open an issue with your model and what works. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
 

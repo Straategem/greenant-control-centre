@@ -74,8 +74,10 @@ static class Hardware
     }
     public static int RefreshRate(string dev)
     { var m = DEVMODE.New(); return EnumDisplaySettings(dev, -1, ref m) ? (int)m.dmDisplayFrequency : 0; }
-    /// Lowest rate of at least 60 Hz the panel offers at its present resolution.
-    public static int LowRate(string dev)
+    /// Lowest rate of at least 60 Hz, or the highest, that the panel offers at its present resolution.
+    public static int LowRate(string dev) => FindRate(dev, true);
+    public static int HighRate(string dev) => FindRate(dev, false);
+    static int FindRate(string dev, bool low)
     {
         var cur = DEVMODE.New(); if (!EnumDisplaySettings(dev, -1, ref cur)) return 0;
         int best = 0;
@@ -83,7 +85,7 @@ static class Hardware
         {
             var m = DEVMODE.New(); if (!EnumDisplaySettings(dev, i, ref m)) break;
             if (m.dmPelsWidth == cur.dmPelsWidth && m.dmPelsHeight == cur.dmPelsHeight && m.dmDisplayFrequency >= 60
-                && (best == 0 || m.dmDisplayFrequency < best)) best = (int)m.dmDisplayFrequency;
+                && (best == 0 || low == m.dmDisplayFrequency < best)) best = (int)m.dmDisplayFrequency;
         }
         return best;
     }

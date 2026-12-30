@@ -8,13 +8,13 @@ public partial class MainWindow
     static readonly string[] LaptopModes = ["Office (green)", "Balance (blue)", "Turbo (purple)", "Custom (white)"];
     int _laptopMode = -1, _sentMode = -1, _care = -1; bool _sendingMode; BatteryHealth.Info? _health; DateTime _healthRead, _careRead;
 
-    int _sentWatts; bool? _service;
+    int _sentWatts; bool? _service; DateTime _retryAt;
     (int Mode, int Watts) Wanted { get { var m = _e.Current; int l = LaptopModeFor(m); return (l, WattLimit.Effective(l, _e.S.WattLimits[(int)m])); } }
 
     /// Sends a mode and its watt limit once per change. The maker's app also reacts to its button and the charger, so check again a little later.
     async void SyncLaptopMode()
     {
-        if (_sendingMode || !_e.S.FollowButton || Wanted == (_sentMode, _sentWatts)) return;
+        if (_sendingMode || !_e.S.FollowButton || Wanted == (_sentMode, _sentWatts) || DateTime.Now < _retryAt) return;
         _sendingMode = true;
         try
         {
@@ -24,6 +24,7 @@ public partial class MainWindow
                 var want = Wanted; (_sentMode, _sentWatts) = want; Took(await FanClient.Ask(new("mode", Mode: want.Mode, Watts: want.Watts)));
                 await Task.Delay(5000); if (Wanted != want) continue;
                 var s = await FanClient.Ask(new("status")); if (s is { Supported: true } && (s.LaptopMode, s.Watts) != want) s = await FanClient.Ask(new("mode", Mode: want.Mode, Watts: want.Watts)); Took(s);
+                if (s is not { Supported: true }) { _sentMode = -1; _retryAt = DateTime.Now.AddSeconds(30); return; } // the service may not be ready yet, so ask again soon
             }
         }
         finally { _sendingMode = false; ShowWatts(); }

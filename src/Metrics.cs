@@ -4,7 +4,7 @@ namespace GreenAnt;
 /// Live usage figures from Windows' own counters, plus NVIDIA's library for temperature and power.
 sealed class Metrics
 {
-    public record Sample(double Cpu, double RamUsedGb, double RamTotalGb, double Gpu, double Disk, double DriveFreeGb, double DriveTotalGb, int? GpuTemp, double? GpuWatts, double? VramUsedGb, double? VramTotalGb, double? CpuWatts);
+    public record Sample(double Cpu, double RamUsedGb, double RamTotalGb, double Gpu, double Disk, double DriveFreeGb, double DriveTotalGb, int? GpuTemp, double? GpuWatts, double? VramUsedGb, double? VramTotalGb, double? CpuWatts, bool GpuSlowed);
 
     nint _query, _gpu, _disk, _energy; long _idle, _total; bool _nvml;
 
@@ -30,7 +30,7 @@ sealed class Metrics
         double mw = Values(_energy).Where(e => e.Name.EndsWith("_PKG", StringComparison.OrdinalIgnoreCase)).Sum(e => e.Value);
         var sys = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
         var nv = mayWakeNvidia ? ReadNvidia() : StopNvidia();
-        return new(Pct(cpu), (mem.TotalPhys - mem.AvailPhys) / GB, mem.TotalPhys / GB, Pct(gpu), Pct(disk), sys.TotalFreeSpace / GB, sys.TotalSize / GB, nv.Temp, nv.Watts, nv.Used, nv.Total, mw is > 0 and < 1_000_000 ? mw / 1000 : null);
+        return new(Pct(cpu), (mem.TotalPhys - mem.AvailPhys) / GB, mem.TotalPhys / GB, Pct(gpu), Pct(disk), sys.TotalFreeSpace / GB, sys.TotalSize / GB, nv.Temp, nv.Watts, nv.Used, nv.Total, mw is > 0 and < 1_000_000 ? mw / 1000 : null, nv.Slowed);
     }
     static double Pct(double v) => Math.Clamp(v, 0, 100);
 
@@ -55,7 +55,7 @@ sealed class Metrics
         return list;
     }
 
-    (int? Temp, double? Watts, double? Used, double? Total) ReadNvidia()
+    (int? Temp, double? Watts, double? Used, double? Total, bool Slowed) ReadNvidia()
     {
         try
         {
@@ -64,12 +64,12 @@ sealed class Metrics
             int? t = nvmlDeviceGetTemperature(d, 0, out uint temp) == 0 ? (int)temp : null;
             double? w = nvmlDeviceGetPowerUsage(d, out uint mw) == 0 ? mw / 1000.0 : null;
             bool ok = nvmlDeviceGetMemoryInfo(d, out var m) == 0;
-            return (t, w, ok ? m.Used / (double)(1L << 30) : null, ok ? m.Total / (double)(1L << 30) : null);
+            return (t, w, ok ? m.Used / (double)(1L << 30) : null, ok ? m.Total / (double)(1L << 30) : null, nvmlDeviceGetCurrentClocksThrottleReasons(d, out ulong why) == 0 && (why & 0x60) != 0); // slowed by heat
         }
         catch (DllNotFoundException) { return default; } // no NVIDIA driver
     }
     /// Holding this library open can keep the NVIDIA chip awake, so let go of it on battery.
-    (int? Temp, double? Watts, double? Used, double? Total) StopNvidia() { if (_nvml) { nvmlShutdown(); _nvml = false; } return default; }
+    (int? Temp, double? Watts, double? Used, double? Total, bool Slowed) StopNvidia() { if (_nvml) { nvmlShutdown(); _nvml = false; } return default; }
 
     [StructLayout(LayoutKind.Sequential)] struct MEM { public uint Length, Load; public ulong TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirt, AvailVirt, AvailExt; }
     [StructLayout(LayoutKind.Sequential)] struct PDHITEM { public nint Name; public uint Status; public double Value; }
@@ -85,5 +85,6 @@ sealed class Metrics
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetHandleByIndex_v2(uint i, out nint d);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetTemperature(nint d, int sensor, out uint t);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetPowerUsage(nint d, out uint mw);
+    [DllImport("nvml.dll")] static extern int nvmlDeviceGetCurrentClocksThrottleReasons(nint d, out ulong reasons);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetMemoryInfo(nint d, out NVMEM m);
 }
