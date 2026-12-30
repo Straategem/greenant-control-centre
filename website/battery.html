@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Why gaming laptops have poor battery life, and how to fix it | GreenAnt</title>
+<meta name="description" content="A plain guide to longer battery life on a Windows gaming laptop: graphics modes, screen refresh rate, processor power and background apps.">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar wrap">
+  <a class="brand" href="/"><img src="/img/logo.png" alt="" width="34" height="34">GreenAnt <span class="beta">BETA</span></a>
+  <nav aria-label="Main"><a href="/battery" aria-current="page">Battery guide</a><a href="/laptops">Laptops</a><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="https://github.com/Straategem/greenant-control-centre">GitHub</a></nav>
+</header>
+<main id="main" class="wrap text">
+<h1>Why your gaming laptop dies so fast</h1>
+<p class="lead">Usually it’s the graphics chip. Here’s what to fix, starting with the change that tends to help most.</p>
+
+<h2>1. Let the NVIDIA chip sleep</h2>
+<p>Many gaming laptops have two graphics chips: a small one inside the processor and a powerful NVIDIA one. If NVIDIA runs the screen, it can never switch off. On our test laptop, an RTX 4090 model, it drew about 30 watts with very little going on.</p>
+<p>Look for a graphics mode in your BIOS or your laptop maker’s app. It may be called Hybrid, Optimus or MSHybrid. In that mode the small chip runs the screen, and NVIDIA can sleep until a game needs it. Changing it usually needs a restart.</p>
+<div class="tip"><h3>Before you switch</h3><ul>
+<li>Get the graphics driver for your Intel or AMD processor ready first.</li>
+<li>If you have two copies of Windows, set the one you want as the default. The menu for choosing between them may not show after the switch.</li>
+<li>Remember where the setting is, so you can change it back.</li></ul>
+<p>GreenAnt’s Battery page checks for a second Windows and a missing Intel driver for you.</p></div>
+<h2>2. Find what’s keeping it awake</h2>
+<p>Even in hybrid mode, one app can hold the NVIDIA chip awake. So can a monitor plugged into a port that’s wired to it. GreenAnt lists the programs using the chip, so you can close them or set them to <b>Power saving</b> in Windows Settings, under System, Display, Graphics.</p>
+<h2>3. Drop the screen to 60 Hz</h2>
+<p>A 240 Hz screen redraws four times as often as a 60 Hz one. You won’t need that for email. Lower brightness helps as well. GreenAnt does both when you unplug, and puts them back when you plug in.</p>
+<h2>4. Calm the processor</h2>
+<p>Turbo makes the processor faster for short bursts at a high cost in power. Battery Saver turns it off and favours the efficient cores. On tested laptops you can also set a limit in watts.</p>
+<h2>5. Look at background apps</h2>
+<p>Game launchers and sync tools keep working when you aren’t looking. GreenAnt shows the busiest programs, slows down the ones you list, and lets you stop apps from starting with Windows.</p>
+<h2>6. Check the battery itself</h2>
+<p>Batteries hold less as they age. GreenAnt compares yours with its original capacity. If your laptop has a charge limit switched on, the figure can look worse than it is, so charge fully for a day or two before you judge it.</p>
+<h2>Measure, don’t guess</h2>
+<p>Turn on battery history in GreenAnt, then use the laptop unplugged for at least 15 minutes. The battery report shows your real watts and how long a full charge would last. Make one change at a time and compare.</p>
+<p class="acts"><a class="btn main" href="/#install">Install GreenAnt</a></p>
+</main>
+<footer class="wrap">
+  <p>Free under the MIT licence. If it helps you, <a href="https://ko-fi.com/straategem">donate on Ko-fi</a>.</p>
+  <p>GreenAnt is independent and isn’t connected to any laptop maker. Brand names belong to their owners.</p>
+</footer>
+</body>
+</html>
