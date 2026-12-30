@@ -21,7 +21,7 @@ public partial class MainWindow
     // ---- battery ----
     async Task ShowBatteryPage()
     {
-        var (b, g, apps, report) = await Task.Run(() => { var b = Hardware.ReadBattery(); return (b, Hardware.ReadGraphics(), _nvApps.Read(), BatteryReport.Read(_e.HistoryFile, b.FullWh)); });
+        var (b, g, apps, report, check) = await Task.Run(() => { var b = Hardware.ReadBattery(); return (b, Hardware.ReadGraphics(), _nvApps.Read(), BatteryReport.Read(_e.HistoryFile, b.FullWh), GraphicsCheck.Read()); }); ShowSwitchCheck(g, check);
         AwakeRows.Children.Clear();
         AwakeNote.Text = !g.NvidiaPresent ? "This laptop has no NVIDIA chip switched on." : g.NvidiaAsleep ? "Nothing. The NVIDIA chip is asleep."
             : !g.IntelPresent ? "It can't sleep in this setup, because it runs every screen. Once Intel graphics are on, the programs below are the ones to look at." : "Close these, or set them to Power saving in Windows Settings > System > Display > Graphics. A screen plugged into the NVIDIA chip also keeps it awake.";

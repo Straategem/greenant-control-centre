@@ -15,7 +15,7 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Processor watt limits:** set how much power the processor may use in each mode, on tested models with the optional service. Battery Saver starts at 25 W.
 - **Automatic battery saving:** when you unplug, it turns off processor turbo, favours efficient cores, drops the laptop screen to 60 Hz, lowers brightness and slows background apps. Your own settings come back when you plug in, even after a crash.
 - **Battery monitor:** power draw in watts and time left, based on what your laptop is really using.
-- **Graphics check:** warns you when the NVIDIA chip can't sleep, a common cause of poor battery life.
+- **Graphics check:** warns you when the NVIDIA chip can't sleep, a common cause of poor battery life. Before you change graphics mode, it also checks for a second Windows install and a missing Intel driver.
 - **What's keeping NVIDIA awake:** lists the programs using the NVIDIA chip.
 - **Battery health:** shows how much charge your battery holds compared with new, and warns you once when it drops below 80%, and again below 60%.
 - **Battery care:** a charge reminder at 20% and tips on any laptop. On tested models with the optional service, also a charge limit with three levels and a one-time full charge.

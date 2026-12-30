@@ -53,7 +53,8 @@
             <Border Style="{StaticResource CardBox}" Margin="0,12,0,0"><StackPanel><TextBlock Text="Battery report" Style="{StaticResource H}"/>
               <CheckBox x:Name="LogBox" Content="Keep a battery history file on this PC" Checked="OptionClick" Unchecked="OptionClick"/><TextBlock x:Name="ReportNote" Style="{StaticResource Note}" Margin="0,4,0,6"/><StackPanel x:Name="ReportRows"/></StackPanel></Border>
           </StackPanel>
-          <Border Grid.Column="2" Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="What's keeping NVIDIA awake" Style="{StaticResource H}"/><TextBlock x:Name="AwakeNote" Style="{StaticResource Note}" Margin="0,0,0,10"/><StackPanel x:Name="AwakeRows"/></StackPanel></Border>
+          <StackPanel Grid.Column="2"><Border x:Name="SwitchBox" Style="{StaticResource CardBox}" Margin="0,0,0,12"><StackPanel><TextBlock Text="Before you switch graphics" Style="{StaticResource H}"/><TextBlock x:Name="SwitchNote" Style="{StaticResource Note}" Margin="0,0,0,10"/><StackPanel x:Name="SwitchRows"/></StackPanel></Border>
+          <Border Style="{StaticResource CardBox}"><StackPanel><TextBlock Text="What's keeping NVIDIA awake" Style="{StaticResource H}"/><TextBlock x:Name="AwakeNote" Style="{StaticResource Note}" Margin="0,0,0,10"/><StackPanel x:Name="AwakeRows"/></StackPanel></Border></StackPanel>
         </Grid></ScrollViewer></TabItem>
         <TabItem Header="Fans" Visibility="Collapsed"><DockPanel>
           <Border DockPanel.Dock="Top" Style="{StaticResource CardBox}" Margin="0,0,0,12"><UniformGrid Columns="4">
