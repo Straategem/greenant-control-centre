@@ -1,4 +1,5 @@
 //! Does the brain's jobs on background threads, so the window never waits and battery switching carries on while it's hidden.
+use crate::agent;
 use crate::brain::{Brain, Do, Job, Page, Reading, View};
 use greenant_core::{battery::Health, engine::Engine, fans::{FanRequest, FanStatus}, follow::Rgb, history, pc::{Date, Offer, Pc}, settings::{self, Loaded, write_safely}};
 use greenant_hw::{self as hw, Drive, KeepingAwake, Startup, ThisPc, button::Button, lights::{Light, Lights}, programs::Programs, sensors::Sensors, service};
@@ -41,7 +42,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
         match rx.recv() { Ok(Msg::Do(Do::Accept)) => b.act(Do::Accept), Ok(Msg::Do(Do::Change(f))) => { f(&mut b.engine.settings); b.view.settings = b.engine.settings.clone(); } Ok(Msg::Do(Do::Quit)) | Err(_) => { link.done.store(true, Ordering::Release); return; } _ => {} }
     }
     let ask = asker(link.tx.clone()); let paint = painter(link.tx.clone()); _ = paint.send(Paint::Find); let ts = |f: fn() -> Msg| { let tx = link.tx.clone(); thread::spawn(move || _ = tx.send(f())); };
-    ts(|| Msg::Health(hw::battery_health())); ts(|| Msg::Drives(hw::drives())); if !b.engine.settings.welcomed { b.act(Do::Scan(false)); b.engine.settings.welcomed = true; }
+    ts(|| Msg::Health(hw::battery_health())); ts(|| Msg::Drives(hw::drives())); let s = &b.engine.settings; let (first, tell) = (!s.welcomed || !s.asked_control, s.agent); if first || tell { b.act(Do::Scan(false)); b.engine.settings.welcomed = true; } if tell { ts(|| Msg::Startup(hw::startup_apps(), String::new())); } agent::forget(dir);
     let log = dir.join("battery-history.csv"); _ = history::trim(&log, 4_000_000);
     let start = Instant::now(); let (mut sensors, mut programs, mut awake) = (Sensors::default(), Programs::default(), KeepingAwake::default());
     let (mut shown, mut next, mut n, mut page, mut r) = (true, Instant::now(), 0u64, None, Reading::default()); let mut light_look = Instant::now();
@@ -55,6 +56,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
                 r.pressed = button.as_mut().and_then(Button::pressed); if r.pressed.is_some() { b.view.button = button.as_ref().and_then(Button::name); }
                 let games = !b.engine.settings.games.is_empty() || b.engine.playing().is_some(); r.running = (n % 3 == 1 && games).then(|| programs.running());
                 b.tick(start.elapsed(), r.clone());
+                agent::serve(dir, |q| { if q.tool == "greenant_status" && let Some(v) = programs.busy() { b.view.busy = v; } b.agent(q) });
                 if shown && (n % 5 == 0 || page != Some(b.page)) { extras(&mut b, &mut programs, &mut awake, &log); }
                 if n % 20 == 0 { b.view.refresh = greenant_core::engine::Machine::refresh(&b.engine.machine); if light_look.elapsed() > Duration::from_secs(60) { light_look = Instant::now(); _ = paint.send(Paint::Find); } }
             }
@@ -70,7 +72,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
             Some(Msg::Startup(l, note)) => { b.view.startup = l; b.view.startup_note = note; }
             Some(Msg::Drives(d)) => { if let Some(w) = hw::drive_warning(&d) { b.warn(w); } b.view.drives = d; }
         }
-        if page != Some(b.page) { page = Some(b.page); if b.page == Page::Startup { ts(|| Msg::Startup(hw::startup_apps(), String::new())); } if b.page == Page::Pc && b.view.pc.is_none() { b.act(Do::Scan(false)); } extras(&mut b, &mut programs, &mut awake, &log); }
+        if page != Some(b.page) { page = Some(b.page); if b.page == Page::Startup { ts(|| Msg::Startup(hw::startup_apps(), String::new())); } if matches!(b.page, Page::Pc | Page::Optimise) && b.view.pc.is_none() { b.act(Do::Scan(false)); } extras(&mut b, &mut programs, &mut awake, &log); }
         for j in b.jobs() { match j {
             Job::Ask(r) => _ = ask.send(r),
             Job::Paint { id, colour, percent, keep } => _ = paint.send(Paint::Set(id, colour, percent, keep)),

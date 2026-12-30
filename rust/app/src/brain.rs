@@ -1,11 +1,13 @@
 //! Turns readings and your clicks into jobs. It touches no hardware itself, so all of it can be tested.
-use greenant_core::{battery::{Health, Wear}, engine::{Engine, Machine}, fans::{Curve, FanRequest, FanStatus, effective_watts}, follow::{self, Follow, Rgb}, games, heat::HeatWatch, history, mode::Mode, pc::{Offer, Pc}, settings::{LightChoice, Settings}};
+use crate::{agent::{Answer, Request}, optimise::{self, Goal, Reach, Step}};
+use greenant_core::{battery::{Health, Wear}, engine::{Engine, Machine}, fans::{CPU_FLOOR, Curve, DEFAULT, FanRequest, FanStatus, GPU_FLOOR, MAX_WATTS, effective_watts, make_safe}, follow::{self, Follow, Rgb}, games, heat::HeatWatch, history, mode::Mode, pc::{Offer, Pc}, settings::{Before, LightChoice, Settings}};
 use greenant_hw::{OnNvidia, Battery, Can, Drive, Graphics, Startup, Switch, lights::Light, programs::Busy, sensors::Sample};
+use serde_json::{Value, json};
 use std::{collections::{HashMap, HashSet, VecDeque}, time::Duration};
 
 pub const KEPT: usize = 180;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Page { #[default] Overview, Battery, Graphs, Fans, Lighting, Games, Startup, Pc }
+pub enum Page { #[default] Overview, Battery, Graphs, Fans, Lighting, Games, Startup, Pc, Optimise }
 
 /// Everything the window shows.
 #[derive(Clone, Debug, Default)]
@@ -13,7 +15,7 @@ pub struct View {
     pub settings: Settings, pub mode: Mode0, pub last: String, pub battery: Battery, pub health: Option<Health>, pub graphics: Graphics, pub can: Can, pub sample: Sample, pub past: VecDeque<Sample>,
     pub service: bool, pub fans: Option<FanStatus>, pub button: Option<&'static str>, pub lights: Vec<Light>, pub looked_for_lights: bool, pub light_problem: String, pub playing: Option<String>,
     pub pc: Option<Pc>, pub offers: Vec<Offer>, pub scanning: bool, pub scan_note: String, pub startup: Vec<Startup>, pub startup_note: String, pub busy: Vec<Busy>, pub on_nvidia: Vec<OnNvidia>, pub running: Vec<String>, pub report: Vec<history::Row>, pub drives: Vec<Drive>, pub switch: Switch,
-    pub warnings: Vec<String>, pub backup_note: String, pub notice: bool, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>,
+    pub warnings: Vec<String>, pub backup_note: String, pub notice: bool, pub agent_log: Vec<String>, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>,
 }
 /// Mode has no natural default, so the view starts at Balanced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct Mode0(pub Mode);
@@ -21,7 +23,7 @@ impl Default for Mode0 { fn default() -> Self { Mode0(Mode::Balanced) } }
 
 type Change = Box<dyn FnOnce(&mut Settings) + Send>;
 /// What you asked for in the window.
-pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Accept, Page(Page), Focus(bool), Quit }
+pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Accept, Control(bool), Agent(bool), Optimise(Goal), Undo, Keep, Page(Page), Focus(bool), Quit }
 /// What the runner should do next.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Job { Ask(FanRequest), Paint { id: String, colour: Rgb, percent: i32, keep: bool }, Tell(String), Log(String), Scan(bool), Startup(Startup, bool), Autostart(bool), SaveBackup(String) }
@@ -60,11 +62,75 @@ impl<M: Machine> Brain<M> {
             Do::Dismiss(i) => if i < self.view.warnings.len() { self.view.warnings.remove(i); },
             Do::Autostart(on) => self.jobs.push(Job::Autostart(on)),
             Do::Accept => { self.engine.settings.accepted_risk = true; self.view.notice = false; self.engine.save(); }
+            Do::Control(on) => { let s = &mut self.engine.settings; s.asked_control = true; s.full_control = on; s.agent &= on; self.engine.save(); }
+            Do::Agent(on) => { let s = &mut self.engine.settings; s.agent = on && s.full_control; self.engine.save(); }
+            Do::Optimise(g) => { _ = self.optimise(g); }
+            Do::Undo => { _ = self.undo(); }
+            Do::Keep => { self.engine.settings.before = None; self.engine.save(); }
             Do::Page(p) => self.page = p,
             Do::Focus(f) => { if f && !self.focused { let shared: Vec<_> = self.view.lights.iter().filter(|l| l.needs_focus).map(|l| l.id.clone()).collect(); for id in shared { self.painted.remove(&id); } } self.focused = f; }
             Do::Quit => self.quit(),
         }
         self.paint(); self.sync(); self.show();
+    }
+
+    // ---- the optimiser and your AI agent ----
+    /// Saves the way back first. Nothing is changed if that can't be saved.
+    fn remember(&mut self) -> Result<(), String> {
+        if !self.s().full_control { return Err("The person hasn't agreed to full control. They can do that on GreenAnt's Optimise page.".into()); } if self.s().before.is_some() { return Ok(()); }
+        let f = self.view.fans.as_ref().filter(|f| f.supported); let b = Before { settings: Box::new(Settings { before: None, ..self.s().clone() }), mode: self.s().selected, care: f.map_or(-1, |f| f.charge_care), fans_on: f.map(|f| f.enabled), cpu: f.and_then(|f| f.cpu.clone()), gpu: f.and_then(|f| f.gpu.clone()) };
+        self.engine.settings.before = Some(b); if self.engine.save() { Ok(()) } else { self.engine.settings.before = None; Err("The way back couldn't be saved, so nothing was changed.".into()) }
+    }
+    fn optimise(&mut self, g: Goal) -> Result<Vec<Step>, String> {
+        let steps = optimise::plan(g, &self.view); if steps.is_empty() { self.engine.last_action = "Already set up for that.".into(); return Ok(steps); } self.remember()?;
+        for s in &steps { s.apply(&mut self.engine.settings); } self.settled(); if steps.contains(&Step::Care) { self.care(1); }
+        self.engine.last_action = format!("Set up for {}: {} change{}", g.name().to_lowercase(), steps.len(), if steps.len() == 1 { "" } else { "s" }); Ok(steps)
+    }
+    /// Uses the settings as they now are.
+    fn settled(&mut self) { self.engine.settings.clean(); self.engine.apply_options(); let ac = self.ac(); self.engine.update(ac); }
+    fn undo(&mut self) -> bool {
+        let Some(b) = self.engine.settings.before.take() else { return false }; let ac = self.ac(); let last = b.settings.care_after_full_charge; self.engine.use_backup(*b.settings, ac);
+        self.engine.settings.care_after_full_charge = last; self.painted.clear(); if (0..=2).contains(&b.care) && self.view.fans.as_ref().is_some_and(|f| f.charge_care != b.care) { self.care(b.care); }
+        if let Some(on) = b.fans_on && self.view.fans.as_ref().is_some_and(|f| f.enabled != on || on && (f.cpu != b.cpu || f.gpu != b.gpu)) { self.jobs.push(Job::Ask(FanRequest::set(on, &make_safe(b.cpu.as_deref(), &CPU_FLOOR), &make_safe(b.gpu.as_deref(), &GPU_FLOOR)))); }
+        self.engine.save(); self.engine.last_action = "Everything is back as it was.".into(); true
+    }
+    /// What an AI agent asked for. It can only do what's listed here, and only once the person has allowed it.
+    pub fn agent(&mut self, r: Request) -> Answer {
+        if !self.s().agent || !self.s().full_control { return Err("The person hasn't allowed an AI agent. They can turn it on in GreenAnt, on the Optimise page.".into()); }
+        let a = self.agent_does(&r); let said = match (&a, r.tool.as_str()) { (Ok(_), "greenant_status") => "Read this computer's status".into(), (Ok(v), _) => v.as_str().unwrap_or("Made a change").to_string(), (Err(e), _) => format!("Refused: {e}") };
+        if a.is_ok() && r.tool != "greenant_status" { self.engine.last_action = format!("AI agent: {said}"); } self.view.agent_log.insert(0, said); self.view.agent_log.truncate(20); self.paint(); self.sync(); self.show(); a
+    }
+    fn agent_does(&mut self, r: &Request) -> Answer {
+        let a = &r.args; let text = |k: &str| a[k].as_str().unwrap_or("").to_string(); let mode = |s: &str| match s { "saver" => Ok(Mode::Saver), "quiet" => Ok(Mode::Quiet), "balanced" => Ok(Mode::Balanced), "performance" => Ok(Mode::Performance), _ => Err("mode must be saver, quiet, balanced or performance".to_string()) };
+        let tested = self.view.fans.as_ref().is_some_and(|f| f.supported); let need = |ok: bool, what: &str| if ok { Ok(()) } else { Err(format!("GreenAnt can't change {what} on this computer.")) }; let ac = self.ac();
+        match r.tool.as_str() {
+            "greenant_status" => Ok(self.status()),
+            "greenant_optimise" => { let g = Goal::parse(&text("goal")).ok_or("goal must be battery, everyday or speed")?; let s = self.optimise(g)?; Ok(if s.is_empty() { "Already set up for that.".into() } else { s.iter().map(|s| s.text()).collect::<Vec<_>>().join("; ").into() }) }
+            "greenant_undo" => Ok(if self.undo() { "Everything is back as it was." } else { "There was nothing to undo." }.into()),
+            "greenant_set_mode" => { let m = mode(&text("mode"))?; need(self.view.can.modes, "modes")?; self.remember()?; self.engine.choose(m, ac); Ok(format!("Changed to {}", m.name()).into()) }
+            "greenant_set_watts" => { let m = mode(&text("mode"))?; let w = a["watts"].as_i64().filter(|w| (0..=160).contains(w)).ok_or("watts must be a whole number from 0 to 160")? as i32; need(tested, "watt limits")?; self.remember()?; self.engine.settings.watt_limits[m as usize] = w; self.settled(); let real = effective_watts(m.laptop(), w); Ok(if w == 0 { format!("{} now uses the laptop's own limit", m.name()) } else { format!("{} is now limited to {} W", m.name(), if real == 0 { MAX_WATTS[m.laptop()] } else { real }) }.into()) }
+            "greenant_battery" => {
+                need(self.view.battery.percent.is_some(), "battery options")?; let care = match a.get("charge_limit") { None => None, Some(v) => Some(match v.as_str() { Some("full") => 0, Some("balanced") => 1, Some("longest_life") => 2, _ => return Err("charge_limit must be full, balanced or longest_life".into()) }) };
+                let light = match a.get("brightness") { None => None, Some(v) => Some(v.as_i64().filter(|b| (10..=100).contains(b)).ok_or("brightness must be a whole number from 10 to 100")? as i32) }; let mut on = [None; 3];
+                for (o, k) in on.iter_mut().zip(["saver_when_unplugged", "lower_refresh", "slow_background_apps"]) { if let Some(v) = a.get(k) { *o = Some(v.as_bool().ok_or(format!("{k} must be true or false"))?); } }
+                if care.is_none() && light.is_none() && on == [None; 3] { return Err("Say which battery option to change.".into()); } if care.is_some() { need(tested, "the charge limit")?; } self.remember()?;
+                let s = &mut self.engine.settings; if let Some(v) = on[0] { s.auto_saver = v; } if let Some(v) = on[1] { s.lower_refresh = v; } if let Some(v) = on[2] { s.calm_background_apps = v; } if let Some(b) = light { s.battery_brightness = b; } self.settled(); if let Some(c) = care { self.engine.settings.care_after_full_charge = -1; self.engine.save(); self.care(c); } Ok("Changed the battery options".into())
+            }
+            "greenant_fans" => { let c = match text("curve").as_str() { "quiet" => Some(QUIET), "balanced" => Some(DEFAULT), "cool" => Some(COOL), "laptop" => None, _ => return Err("curve must be quiet, balanced, cool or laptop".into()) }; need(tested, "fans")?; self.remember()?; let w = c.unwrap_or(DEFAULT); self.jobs.push(Job::Ask(FanRequest::set(c.is_some(), &make_safe(Some(&w), &CPU_FLOOR), &make_safe(Some(&w), &GPU_FLOOR)))); Ok(if c.is_some() { format!("Asked for the {} fan curve", text("curve")) } else { "Gave the fans back to the laptop".into() }.into()) }
+            "greenant_lights" => { let c = text("colour"); if Rgb::parse(&c).is_none() || !c.starts_with('#') { return Err("colour must look like #33D17A".into()); } let b = a["brightness"].as_i64().filter(|b| (0..=100).contains(b)).ok_or("brightness must be a whole number from 0 to 100")? as i32; need(!self.view.lights.is_empty(), "lights")?; self.remember()?; for l in self.view.lights.clone() { self.light(l.id, LightChoice::new(&c, b)); } self.engine.settings.follow = Follow::Off; self.engine.save(); Ok(format!("Set the lights to {c} at {b}%").into()) }
+            _ => Err("GreenAnt has no tool with that name.".into()),
+        }
+    }
+    fn status(&self) -> Value {
+        let v = &self.view; let s = self.s(); let (x, b) = (&v.sample, &v.battery);
+        json!({ "computer": v.pc.as_ref().map(|p| json!({ "model": p.title(), "system": p.system, "processor": p.processor, "memory_gb": p.memory_gb, "main_devices": p.main_devices().iter().map(|d| json!({ "name": d.name, "driver": d.driver })).collect::<Vec<_>>() })),
+            "mode": self.engine.current().name(), "game_running": v.playing.is_some(), "battery": b.percent.map(|p| json!({ "percent": p, "plugged_in": b.on_ac, "watts_being_used": b.watts })),
+            "now": { "processor_percent": x.cpu, "processor_c": x.cpu_temp, "processor_watts": x.cpu_watts, "graphics_percent": x.gpu, "graphics_c": x.gpu_temp, "graphics_watts": x.gpu_watts, "memory_used_gb": x.ram_used_gb, "memory_gb": x.ram_total_gb, "drive_free_gb": x.drive_free_gb },
+            "fans": v.fans.as_ref().filter(|f| f.supported).map(|f| json!({ "processor_rpm": f.fan1_rpm, "graphics_rpm": f.fan2_rpm, "custom_curve": f.enabled, "charge_limit": (["full", "balanced", "longest_life"].get(f.charge_care.max(0) as usize)) })),
+            "can_control": optimise::abilities(v).into_iter().map(|(n, r)| json!({ "what": n, "here": match r { Reach::Yes => "yes".to_string(), Reach::Needs(w) => format!("needs {w}"), Reach::No(w) => format!("no: {w}") } })).collect::<Vec<_>>(),
+            "settings": { "saver_when_unplugged": s.auto_saver, "lower_refresh": s.lower_refresh, "slow_background_apps": s.calm_background_apps, "brightness": s.battery_brightness, "watt_limits": { "saver": s.watt_limits[0], "quiet": s.watt_limits[1], "balanced": s.watt_limits[2], "performance": s.watt_limits[3] } },
+            "graphics": { "nvidia": v.graphics.nvidia, "nvidia_asleep": v.graphics.nvidia_asleep, "low_power_chip": v.graphics.low }, "busy_programs": v.busy.iter().map(|b| json!({ "name": b.name, "percent": b.percent })).collect::<Vec<_>>(), "starts_at_sign_in": v.startup.iter().filter(|a| a.on).map(|a| &a.label).collect::<Vec<_>>(),
+            "suggestions": { "battery": words(Goal::Battery, v), "everyday": words(Goal::Everyday, v), "speed": words(Goal::Speed, v) }, "can_undo": s.before.is_some() })
     }
     fn light(&mut self, id: String, mut c: LightChoice) { if Rgb::parse(&c.colour).is_none() { return; } c.brightness = c.brightness.clamp(0, 100); self.engine.settings.lights.insert(id, c); self.dirty = true; }
 
@@ -155,3 +221,7 @@ impl<M: Machine> Brain<M> {
     }
     fn show(&mut self) { self.view.settings = self.engine.settings.clone(); self.view.mode = Mode0(self.engine.current()); self.view.last = self.engine.last_action.clone(); self.view.playing = self.engine.playing().map(|g| g.name.clone()); }
 }
+fn words(g: Goal, v: &View) -> Vec<String> { optimise::plan(g, v).iter().map(|s| s.text()).collect() }
+/// Ready-made curves. The safety minimums still apply on top.
+pub const QUIET: Curve = [0, 0, 0, 25, 30, 40, 50, 60, 70, 85, 100];
+pub const COOL: Curve = [30, 40, 45, 50, 60, 70, 80, 90, 100, 100, 100];

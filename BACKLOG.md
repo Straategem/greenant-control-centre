@@ -9,6 +9,7 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - Signed downloads. Signing certificates for Windows and macOS cost money every year.
 
 ## Needs a real check
+- The AI agent connection inside different AI apps. It has been driven by a test program so far.
 - The app on a desktop PC, and on laptops with AMD graphics. The wording and rules are tested, but not on real hardware.
 - The app on a real Mac and a real Linux gaming PC. GitHub's test machines are virtual.
 - The laptop service connecting by itself after a real restart (it used to give up if the fan controller was slow to start).
@@ -25,6 +26,11 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - **Windows key lock while playing.** GreenAnt would have to watch every key you press, which breaks its privacy promise and may upset anti-cheat software. Many gaming keyboards have their own switch for it.
 - **In-game overlay.** Anti-cheat software can object to overlays, so it needs a design that never touches the game.
 - **Graphics card power limits.** On laptops NVIDIA usually locks these.
+
+## Done in 0.4.0-beta
+- A first-run scan that shows what GreenAnt can control, and asks before taking full control.
+- An optimiser with three goals, a list of changes before it makes them, and one-click undo.
+- An optional connection for your own AI agent, with a fixed list of requests.
 
 ## Done in 0.3.0-beta
 - Rebuilt in Rust, with one app for Windows, macOS and Linux.

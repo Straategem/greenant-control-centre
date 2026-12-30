@@ -10,11 +10,14 @@ It runs on Windows, macOS and Linux, and is written in Rust. What it can change 
 
 GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so it collects and shares nothing about you or your PC.
 
-> **Beta (0.3.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
+> **Beta (0.4.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 
 - **My PC:** looks over your computer the first time you open it. It lists your main devices and lights, points out faults and old graphics drivers, and shows newer drivers that Windows Update has for your hardware. You choose what to install.
+- **First-run scan:** shows what was found on your computer and which controls GreenAnt has there, then asks whether you agree to full control. You can say no and still use everything by hand.
+- **Optimise:** choose longest battery, everyday or most speed. GreenAnt lists the changes first, makes them together, and can put everything back with one click. It uses fixed rules on your computer, not an online AI.
+- **Your own AI agent (optional):** an AI app that supports MCP, such as Claude, can read your computer's status and tune it with the same controls and limits. It's off until you agree and turn it on. See below.
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
 - **Usage graphs:** the last three minutes of graphics, processor, memory, drive, temperature and power. They are never saved.
 - **Four modes:** Battery Saver, Quiet, Balanced and Performance.
@@ -104,6 +107,14 @@ These need admin approval, so they are in a separate, small Windows service that
 - Turning it off, stopping the service or running `uninstall-fan-control.ps1` puts your laptop's own curve back.
 
 Fan control changes how your laptop cools itself. Use it at your own risk and keep an eye on temperatures. We're not responsible for any hardware damage.
+
+## Let your AI agent tune it (optional)
+
+1. On the **Optimise** page, agree to full control and tick **Let my AI agent use GreenAnt**.
+2. Click **Copy the setup for my AI app** and paste it into your AI app's MCP settings.
+3. Keep GreenAnt running and ask your AI something like "optimise my laptop for battery life".
+
+The agent can read the computer's status, use the built-in optimiser, change modes, watt limits, battery options, lights and ready-made fan curves, and undo it all. It can't get past the safety limits, install drivers, delete files or run commands. GreenAnt sends nothing itself, but **the AI you connect will see this computer's details, and its maker may receive them.**
 
 ## Privacy and security
 

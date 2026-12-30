@@ -1,7 +1,7 @@
 // No console window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 use eframe::egui::{self, ViewportCommand};
-use greenant::{brain::{Do, Page}, demo, runner::{self, Link, Msg}, window::{self, Out, Window}};
+use greenant::{agent, brain::{Do, Page}, demo, runner::{self, Link, Msg}, window::{self, Out, Window}};
 use greenant_hw::{self as hw, keys::Keys, single::One};
 use std::{path::PathBuf, process::ExitCode, sync::{Arc, OnceLock}};
 
@@ -39,6 +39,7 @@ impl eframe::App for App {
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect(); let after = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned(); let has = |k: &str| args.iter().any(|a| a == k);
     if has("--version") { println!("GreenAnt {}", env!("CARGO_PKG_VERSION")); return ExitCode::SUCCESS; }
+    if has("--agent") { let Some(dir) = hw::place::folder() else { return ExitCode::FAILURE }; agent::run(&dir); return ExitCode::SUCCESS; } // started by your AI app, with no window
     let picture = after("--screenshot").map(PathBuf::from); let pretend = has("--demo"); let page = after("--page").and_then(|p| p.parse::<usize>().ok()).unwrap_or(0);
     let (mut one, mut link) = (None, None); let ctx: Arc<OnceLock<egui::Context>> = Arc::default();
     if !pretend {
@@ -50,8 +51,8 @@ fn main() -> ExitCode {
     let light = has("--light"); let hide = has("--hidden"); let quitter = link.clone();
     let done = eframe::run_native("GreenAnt", eframe::NativeOptions { viewport: v, centered: true, ..Default::default() }, Box::new(move |cc| {
         _ = ctx.set(cc.egui_ctx.clone()); window::style(&cc.egui_ctx); if pretend { cc.egui_ctx.set_theme(if light { egui::Theme::Light } else { egui::Theme::Dark }); }
-        let mut w = Window::default(); w.has_keys = Keys::HERE; if pretend { w.view = Arc::new(demo::view()); } w.logo = icon.map(|i| cc.egui_ctx.load_texture("ant", egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &i.rgba), Default::default()));
-        w.go([Page::Overview, Page::Battery, Page::Graphs, Page::Fans, Page::Lighting, Page::Games, Page::Startup, Page::Pc][page.min(7)]); let tray = if pretend || picture.is_some() { None } else { tray::Tray::new(&cc.egui_ctx) }; w.has_tray = tray.is_some(); let hidden = hide && tray.is_some(); if hidden { cc.egui_ctx.send_viewport_cmd(ViewportCommand::Visible(false)); } else if hide { cc.egui_ctx.send_viewport_cmd(ViewportCommand::Minimized(true)); }
+        let mut w = Window::default(); w.has_keys = Keys::HERE; if pretend { let mut v = demo::view(); v.settings.asked_control = page != 9; w.view = Arc::new(v); } w.logo = icon.map(|i| cc.egui_ctx.load_texture("ant", egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &i.rgba), Default::default()));
+        w.go([Page::Overview, Page::Battery, Page::Graphs, Page::Fans, Page::Lighting, Page::Games, Page::Startup, Page::Pc, Page::Optimise][page.min(8)]); let tray = if pretend || picture.is_some() { None } else { tray::Tray::new(&cc.egui_ctx) }; w.has_tray = tray.is_some(); let hidden = hide && tray.is_some(); if hidden { cc.egui_ctx.send_viewport_cmd(ViewportCommand::Visible(false)); } else if hide { cc.egui_ctx.send_viewport_cmd(ViewportCommand::Minimized(true)); }
         Ok(Box::new(App { start: std::time::Instant::now(), taken: false, tray, hidden, asked: false, leaving: false, w, link, one, keys: None, theme: "unset".into(), picture, frames: 0, focused: true, minimised: false, quit: false }))
     }));
     if let Err(e) = done { if let Some(l) = quitter { l.quit(); } eprintln!("GreenAnt couldn't open its window: {e}"); return ExitCode::FAILURE; } ExitCode::SUCCESS

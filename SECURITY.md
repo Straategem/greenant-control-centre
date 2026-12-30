@@ -10,7 +10,16 @@
 - The app is written in Rust with open source parts for its window and tray icon. Every change is checked to confirm none of them is a known networking library, and the parts are checked against the public list of known security problems. On Linux, three small parts used for screen readers are no longer maintained; they have no known security holes.
 - GitHub builds the downloads from the public code, with a signed record of where each file came from.
 - Never opens a file on another computer when it lists your startup programs.
-- Restoring a backup can't turn on battery history.
+- Restoring a backup can't turn on battery history, or agree to full control or an AI agent for you.
+- The optimiser changes nothing until you agree to full control. It saves your settings first, and stops if it can't.
+
+## The AI agent connection
+
+- It's off until you agree to full control and then turn it on. Withdrawing either one stops it at once.
+- Your AI app starts GreenAnt with `--agent` and talks to it directly. There is no open port and no network connection.
+- It has eight fixed requests and no way to run commands, open files or install anything. Values are checked, watt limits can't go above the laptop's own, and only GreenAnt's ready-made fan curves can be chosen.
+- What it did is listed on the Optimise page, and one click puts everything back.
+- Any program you run as yourself could make the same requests while the connection is on, just as it could already edit your settings file. The same limits apply to it.
 
 ## The optional fan service
 

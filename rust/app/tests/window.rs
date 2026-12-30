@@ -1,6 +1,6 @@
 //! Clicks through the real window code with a pretend computer.
 use eframe::egui::{self, Theme, accesskit::Role}; use egui_kittest::{Harness, kittest::Queryable}; use greenant::{brain::{Do, Page, View}, demo, window::{self, Out, Window}}; use greenant_core::{mode::Mode, settings::Settings}; use std::sync::Arc;
-const PAGES: [Page; 8] = [Page::Overview, Page::Battery, Page::Graphs, Page::Fans, Page::Lighting, Page::Games, Page::Startup, Page::Pc];
+const PAGES: [Page; 9] = [Page::Overview, Page::Battery, Page::Graphs, Page::Fans, Page::Lighting, Page::Games, Page::Startup, Page::Pc, Page::Optimise];
 fn open(v: View, page: Page, theme: Theme, size: [f32; 2]) -> Harness<'static, Window> { let mut w = Window::default(); w.view = Arc::new(v); w.page = page; w.has_keys = true; let mut styled = false; let mut h = Harness::builder().with_size(size).with_theme(theme).build_ui_state(move |ui, w: &mut Window| { if !styled { window::style(ui.ctx()); styled = true; } w.show(ui); }, w); h.run_steps(4); h }
 fn page(p: Page) -> Harness<'static, Window> { open(demo::view(), p, Theme::Dark, [1080.0, 1400.0]) }
 fn press(h: &mut Harness<'static, Window>, label: &str) -> Vec<Out> { h.state_mut().out.clear(); h.get_all_by_label(label).next().unwrap_or_else(|| panic!("no {label}")).click(); h.run_steps(3); std::mem::take(&mut h.state_mut().out) }
@@ -8,7 +8,7 @@ fn after(o: Vec<Out>) -> Settings { let mut s = demo::view().settings; let mut n
 fn is(o: &[Out], f: impl Fn(&Do) -> bool) -> bool { o.iter().any(|x| matches!(x, Out::Do(d) if f(d))) }
 
 #[test] fn every_page_draws_with_and_without_everything() {
-    for theme in [Theme::Dark, Theme::Light] { for size in [[860.0, 560.0], [1080.0, 740.0], [2400.0, 1300.0]] { for p in PAGES { for v in [demo::view(), View::default()] { let h = open(v, p, theme, size); assert!(h.query_by_label("Support").is_some()); assert!(h.state().out.is_empty(), "{p:?} did something by itself"); } } } }
+    for theme in [Theme::Dark, Theme::Light] { for size in [[860.0, 560.0], [1080.0, 740.0], [2400.0, 1300.0]] { for p in PAGES { for v in [demo::view(), View { settings: Settings { asked_control: true, ..Default::default() }, ..Default::default() }] { let h = open(v, p, theme, size); assert!(h.query_by_label("Support").is_some()); assert!(h.state().out.is_empty(), "{p:?} did something by itself"); } } } }
 }
 #[test] fn modes_and_pages() {
     let mut h = page(Page::Overview); for m in Mode::ALL { assert!(is(&press(&mut h, m.name()), |d| matches!(d, Do::Choose(x) if *x == m))); } for (n, p) in [("Graphs", Page::Graphs), ("Lighting", Page::Lighting), ("Games", Page::Games), ("Startup", Page::Startup), ("Fans", Page::Fans), ("My PC", Page::Pc), ("Overview", Page::Overview)] { assert!(is(&press(&mut h, n), |d| matches!(d, Do::Page(x) if *x == p))); assert_eq!(h.state().page, p); }
@@ -40,4 +40,15 @@ fn is(o: &[Out], f: impl Fn(&Do) -> bool) -> bool { o.iter().any(|x| matches!(x,
         assert!(is(&press(&mut h, "I understand and accept"), |d| matches!(d, Do::Accept))); assert!(matches!(press(&mut h, "Quit").as_slice(), [Out::Quit]));
     } }
     let h = page(Page::Fans); assert!(h.query_by_label_contains("at your own risk").is_some());
+}
+#[test] fn full_control_is_asked_once_and_never_assumed() {
+    for theme in [Theme::Dark, Theme::Light] { for size in [[860.0, 560.0], [1080.0, 740.0]] { for mut v in [demo::view(), View::default()] {
+        v.settings.asked_control = false; v.settings.full_control = false; let mut h = open(v, Page::Overview, theme, size); assert!(h.state().out.is_empty() && h.query_by_label("Lighting").is_none()); for t in window::CONTROL { assert!(h.query_by_label(t).is_some()); }
+        assert!(is(&press(&mut h, "Not now"), |d| matches!(d, Do::Control(false)))); assert!(is(&press(&mut h, "I agree to full control"), |d| matches!(d, Do::Control(true)))); assert_eq!(h.state().page, Page::Optimise);
+    } } }
+}
+#[test] fn optimise_page() {
+    let mut h = page(Page::Optimise); press(&mut h, "Most speed"); assert!(is(&press(&mut h, "Make these changes"), |d| matches!(d, Do::Optimise(greenant::optimise::Goal::Speed)))); assert!(is(&press(&mut h, "Let my AI agent use GreenAnt"), |d| matches!(d, Do::Agent(true)))); assert!(h.query_by_label(window::AGENT).is_some() && h.query_by_label("Put everything back").is_none()); assert!(is(&press(&mut h, "I agree to full control"), |d| matches!(d, Do::Control(false))));
+    let mut v = demo::view(); v.settings.full_control = false; let mut h = open(v, Page::Optimise, Theme::Dark, [1080.0, 1400.0]); press(&mut h, "Most speed"); assert!(press(&mut h, "Make these changes").is_empty()); assert!(press(&mut h, "Let my AI agent use GreenAnt").is_empty());
+    let mut v = demo::view(); v.settings.before = Some(Default::default()); let mut h = open(v, Page::Optimise, Theme::Light, [1080.0, 1400.0]); assert!(is(&press(&mut h, "Put everything back"), |d| matches!(d, Do::Undo))); assert!(is(&press(&mut h, "Keep the changes"), |d| matches!(d, Do::Keep)));
 }

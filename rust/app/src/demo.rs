@@ -6,7 +6,7 @@ use greenant_hw::{Battery, Can, Graphics, OnNvidia, Startup, Switch, lights::{Ki
 pub fn view() -> View {
     let wave = |i: usize, a: f64, b: f64, k: f64| a + b * ((i as f64 / k).sin() * 0.6 + (i as f64 / (k * 0.37)).sin() * 0.4);
     let past: Vec<_> = (0..180).map(|i| Sample { cpu: wave(i, 34.0, 18.0, 9.0), ram_used_gb: wave(i, 14.0, 1.0, 40.0), ram_total_gb: 32.0, gpu: Some(wave(i, 55.0, 25.0, 14.0)), disk: Some(wave(i, 12.0, 10.0, 5.0).max(0.0)), drive_free_gb: 412.0, drive_total_gb: 953.0, cpu_temp: Some(wave(i, 68.0, 8.0, 20.0) as i32), cpu_watts: Some(wave(i, 42.0, 14.0, 9.0)), gpu_temp: Some(wave(i, 61.0, 6.0, 25.0) as i32), gpu_watts: Some(wave(i, 78.0, 30.0, 14.0)), vram_used_gb: Some(5.2), vram_total_gb: Some(12.0), gpu_slowed: false }).collect();
-    let mut s = Settings { selected: Some(Mode::Balanced), welcomed: true, ..Default::default() };
+    let mut s = Settings { selected: Some(Mode::Balanced), welcomed: true, asked_control: true, full_control: true, ..Default::default() };
     for (id, c) in [("keys", "#34D17B"), ("bar", "#3A7BFF"), ("mouse", "#FF5A36"), ("strip", "#B14CFF")] { s.lights.insert(id.into(), LightChoice::new(c, 80)); }
     s.light_profiles.insert("Evening".into(), s.lights.clone()); s.games = vec![GameRule { lights: "Evening".into(), fast_screen: true, ..GameRule::new("Space Racer", "SpaceRacer") }, GameRule::new("Castle Quest", "CastleQuest")];
     let light = |id: &str, name: &str, kind, needs_focus| Light { id: id.into(), name: name.into(), kind, needs_focus }; let dev = |part, name: &str, maker: &str| Device { part, name: name.into(), maker: maker.into(), id: String::new(), driver: Some("32.0.101".into()), date: Some(Date::new(2026, 9, 14)), problem: None };

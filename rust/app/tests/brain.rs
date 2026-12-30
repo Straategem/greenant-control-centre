@@ -75,3 +75,40 @@ fn c(s: &str) -> LightChoice { LightChoice::new(s, 50) }
     for t in 0..200 { let j = r.tick(1, at(true, 90)); if !modes(&j).is_empty() { asked.push(t); } if j.iter().any(|j| matches!(j, Job::Ask(_))) { r.b.answered(None); assert!(modes(&r.b.jobs()).is_empty(), "never straight away"); } }
     assert!(asked[0] == 0 && asked[1] <= 12 && asked.len() < 10, "{asked:?}"); while !r.tick(1, at(true, 90)).iter().any(|j| matches!(j, Job::Ask(_))) {} assert_eq!(modes(&r.reply(2, 0, 0)), [(1, 0)], "asked as soon as it wakes");
 }
+
+// ---- the optimiser and AI agents ----
+use greenant::{agent::Request, optimise::{Goal, Step, plan}}; use serde_json::{Value, json};
+fn agreed() -> Settings { Settings { asked_control: true, full_control: true, agent: true, auto_saver: false, heat_alerts: false, selected: Some(Mode::Performance), watt_limits: vec![0, 30, 40, 90], ..Default::default() } }
+fn ready(name: &str, s: Settings) -> Rig { let mut r = rig(name, s); r.b.view.service = true; r.b.view.can = greenant_hw::Can { modes: true, refresh: true, brightness: true, calm: true }; r.tick(1, at(true, 90)); let w = r.b.wanted(); r.reply(w.0 as i32, w.1, 0); r }
+fn ask(r: &mut Rig, tool: &str, args: Value) -> Result<Value, String> { r.b.agent(Request { tool: tool.into(), args }) }
+fn cares(j: &[Job]) -> Vec<i32> { j.iter().filter_map(|j| match j { Job::Ask(r) if r.cmd == "care" => Some(r.mode), _ => None }).collect() }
+
+#[test] fn nothing_is_optimised_without_agreement() {
+    let mut r = ready("noagree", Settings { full_control: false, agent: false, ..agreed() }); let was = r.b.engine.settings.clone(); assert!(r.act(Do::Optimise(Goal::Battery)).is_empty()); assert_eq!(r.b.engine.settings, was);
+    r.act(Do::Agent(true)); assert!(!r.b.engine.settings.agent, "an agent needs full control first"); r.act(Do::Control(true)); r.act(Do::Agent(true)); assert!(r.b.engine.settings.agent); r.act(Do::Control(false)); assert!(!r.b.engine.settings.agent, "withdrawing also stops the agent");
+}
+#[test] fn optimising_can_be_put_back_even_after_a_restart() {
+    let mut r = ready("undo", agreed()); let was = r.b.engine.settings.clone(); let j = r.act(Do::Optimise(Goal::Battery)); assert_eq!(cares(&j), [1]);
+    let s = r.b.engine.settings.clone(); assert!(s.auto_saver && s.heat_alerts && s.watt_limits == [25, 30, 40, 90] && s.selected == Some(Mode::Quiet) && s.before.is_some()); assert_eq!(r.b.engine.machine.mode.get(), Some(Mode::Quiet)); r.reply(0, 30, 1); assert_eq!(plan(Goal::Battery, &r.b.view), []);
+    r.act(Do::Optimise(Goal::Speed)); assert_eq!(r.b.engine.settings.watt_limits[3], 0); r.reply(2, 0, 1); // a second change keeps the first way back
+    let greenant_core::settings::Loaded::Fine(disk) = greenant_core::settings::load(&r.dir.join("settings.json")) else { panic!("not saved") }; let mut again = ready("undo2", *disk); again.reply(2, 0, 1); let j = again.act(Do::Undo); assert_eq!(cares(&j), [0]); assert_eq!(again.b.engine.settings, was); assert_eq!(again.b.engine.machine.mode.get(), Some(Mode::Performance));
+    assert!(again.act(Do::Undo).is_empty()); assert_eq!(again.b.engine.settings, was);
+}
+#[test] fn optimising_on_battery_stays_in_battery_saver() {
+    let mut r = ready("onbattery", Settings { auto_saver: true, ..agreed() }); r.tick(1, at(false, 80)); assert_eq!(r.b.view.mode.0, Mode::Saver); r.act(Do::Optimise(Goal::Battery)); assert_eq!(r.b.view.mode.0, Mode::Saver); r.act(Do::Undo); assert_eq!(r.b.view.mode.0, Mode::Saver); r.tick(1, at(true, 80)); assert_eq!(r.b.view.mode.0, Mode::Performance);
+}
+#[test] fn plans_only_promise_what_this_computer_can_do() {
+    let v = View { settings: agreed(), ..Default::default() }; for g in Goal::ALL { assert_eq!(plan(g, &v), [Step::HeatAlerts]); }
+}
+#[test] fn an_agent_needs_permission_and_stays_inside_the_limits() {
+    let mut r = ready("agentno", Settings { agent: false, ..agreed() }); for t in ["greenant_status", "greenant_undo", "greenant_set_mode"] { assert!(ask(&mut r, t, json!({ "mode": "quiet" })).is_err()); } assert!(r.b.engine.settings.before.is_none());
+    let mut r = ready("agent", agreed()); let was = r.b.engine.settings.clone();
+    for (t, a) in [("greenant_set_mode", json!({ "mode": "warp" })), ("greenant_set_watts", json!({ "mode": "quiet", "watts": 900 })), ("greenant_set_watts", json!({ "mode": "quiet", "watts": "30" })), ("greenant_battery", json!({})), ("greenant_battery", json!({ "lower_refresh": false, "brightness": 0 })), ("greenant_battery", json!({ "charge_limit": "120%" })), ("greenant_fans", json!({ "curve": "off" })), ("greenant_lights", json!({ "colour": "red", "brightness": 50 })), ("greenant_lights", json!({ "colour": "#FF0000", "brightness": 50 })), ("greenant_optimise", json!(null)), ("format_drive", json!({}))] { assert!(ask(&mut r, t, a.clone()).is_err(), "{t} {a}"); assert_eq!(r.b.engine.settings, was, "{t} {a}"); assert!(r.b.jobs().iter().all(|j| !matches!(j, Job::Ask(q) if q.cmd != "status"))); }
+    let s = ask(&mut r, "greenant_status", json!({})).unwrap(); assert_eq!((s["mode"].as_str(), s["battery"]["percent"].as_i64(), s["can_undo"].as_bool()), (Some("Performance"), Some(90), Some(false))); assert!(s["suggestions"]["battery"].as_array().unwrap().len() > 2);
+    ask(&mut r, "greenant_set_mode", json!({ "mode": "quiet" })).unwrap(); assert_eq!(modes(&r.b.jobs()), [(0, 30)]); r.reply(0, 30, 0); ask(&mut r, "greenant_set_watts", json!({ "mode": "quiet", "watts": 160 })).unwrap(); assert_eq!(modes(&r.b.jobs()), [(0, 0)], "never above the laptop's own limit"); r.reply(0, 0, 0);
+    ask(&mut r, "greenant_fans", json!({ "curve": "quiet" })).unwrap(); let j = r.b.jobs(); assert!(j.iter().any(|j| matches!(j, Job::Ask(q) if q.cmd == "set"))); r.b.lights(vec![light("k", false)]); r.b.jobs(); ask(&mut r, "greenant_lights", json!({ "colour": "#FF0000", "brightness": 50 })).unwrap(); assert_eq!(paints(&r.b.jobs()).len(), 1); assert_eq!(r.b.view.agent_log.len(), 16);
+    ask(&mut r, "greenant_undo", json!({})).unwrap(); assert_eq!(r.b.engine.settings, was);
+}
+#[test] fn a_backup_file_cannot_agree_for_you() {
+    let mut r = ready("consent", Settings { asked_control: true, ..Default::default() }); let evil = json!({ "GreenAnt": 1, "Settings": { "FullControl": true, "Agent": true, "AskedControl": true, "AcceptedRisk": true } }).to_string(); r.act(Do::Restore(evil)); let s = &r.b.engine.settings; assert!(!s.full_control && !s.agent && !s.accepted_risk); assert!(!agreed().backup().contains("\"FullControl\": true"));
+}

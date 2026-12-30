@@ -1,5 +1,5 @@
 //! Everything you see. It only reads the view and notes what you asked for, so tests can click through all of it.
-use crate::{brain::{Brain, Do, Page, View}, draw::{self, card, main_button, note, paint_of, warn}};
+use crate::{agent, brain::{Brain, COOL, Do, Page, QUIET, View}, draw::{self, card, main_button, note, paint_of, warn}, optimise::{self, Goal, Reach}};
 use eframe::egui::{self, Align, Color32, ComboBox, CornerRadius, Frame, Grid, Layout, Margin, RichText, ScrollArea, Sense, Slider, Stroke, TextEdit, Ui, ViewportCommand, vec2};
 use greenant_core::{battery::{Wear, time_left}, fans::{CPU_FLOOR, CUSTOM_WATTS, Curve, DEFAULT, GPU_FLOOR, MAX_WATTS, MIN_WATTS, make_safe}, follow::{Follow, Rgb}, games::{self, GameRule}, mode::Mode, pc, settings::{LightChoice, MAX_PROFILES, Settings}};
 use std::{collections::HashMap, sync::Arc};
@@ -7,9 +7,16 @@ use std::{collections::HashMap, sync::Arc};
 pub const DONATE: &str = "https://ko-fi.com/straategem";
 pub const SUPPORT: &str = "https://github.com/Straategem/greenant-control-centre/issues/new/choose";
 pub const BUG: &str = "https://github.com/Straategem/greenant-control-centre/issues/new?template=bug.yml";
-const PAGES: [(Page, &str); 8] = [(Page::Overview, "Overview"), (Page::Battery, "Battery"), (Page::Graphs, "Graphs"), (Page::Fans, "Fans"), (Page::Lighting, "Lighting"), (Page::Games, "Games"), (Page::Startup, "Startup"), (Page::Pc, "My PC")];
-const QUIET: Curve = [0, 0, 0, 25, 30, 40, 50, 60, 70, 85, 100];
-const COOL: Curve = [30, 40, 45, 50, 60, 70, 80, 90, 100, 100, 100];
+const PAGES: [(Page, &str); 9] = [(Page::Overview, "Overview"), (Page::Optimise, "Optimise"), (Page::Battery, "Battery"), (Page::Graphs, "Graphs"), (Page::Fans, "Fans"), (Page::Lighting, "Lighting"), (Page::Games, "Games"), (Page::Startup, "Startup"), (Page::Pc, "My PC")];
+
+/// What agreeing to full control means.
+pub const CONTROL: [&str; 3] = [
+    "If you agree, GreenAnt's optimiser can change several settings at once, using only the controls listed as available.",
+    "It can't get past the fan and heat safety limits, install drivers, delete files or change your graphics chip.",
+    "Your settings are saved first, so one click puts them back. You can withdraw at any time.",
+];
+/// What letting an AI agent in means.
+pub const AGENT: &str = "GreenAnt itself still sends nothing. But the AI you connect will see this computer's model, temperatures, battery, settings, and the names of busy and startup programs, and its maker may receive them.";
 
 /// The first-run notice, in the same words as the README and website.
 pub const NOTICE: [&str; 3] = [
@@ -21,7 +28,7 @@ pub enum Out { Quit, Do(Do), Open(&'static str), RestoreNewest, Close }
 #[derive(Default)]
 pub struct Window {
     pub view: Arc<View>, pub page: Page, pub out: Vec<Out>, pub logo: Option<egui::TextureHandle>, pub has_tray: bool, pub has_keys: bool, pub keys_note: String,
-    moving: HashMap<String, i32>, fans: Option<(Curve, Curve)>, graphics_curve: bool, light: String, colour: Option<([u8; 3], String)>, profile: String, game: String, slow: String,
+    moving: HashMap<String, i32>, fans: Option<(Curve, Curve)>, graphics_curve: bool, goal: Goal, light: String, colour: Option<([u8; 3], String)>, profile: String, game: String, slow: String,
 }
 fn hue(c: Rgb) -> Color32 { Color32::from_rgb(c.0, c.1, c.2) }
 fn pct(v: Option<f64>) -> String { v.map_or("–".into(), |v| format!("{v:.0}%")) }
@@ -44,12 +51,13 @@ impl Window {
         egui::Panel::top("top").exact_size(48.0).show_separator_line(false).frame(bar(Margin::symmetric(14, 8))).show(ui, |ui| self.top(ui));
         egui::Panel::bottom("bottom").exact_size(40.0).show_separator_line(false).frame(bar(Margin::symmetric(14, 6))).show(ui, |ui| self.bottom(ui));
         if self.view.notice { egui::CentralPanel::default().frame(bar(Margin::same(24))).show(ui, |ui| self.notice(ui)); edges(ui); return; }
+        if !self.view.settings.asked_control { egui::CentralPanel::default().frame(bar(Margin::same(24))).show(ui, |ui| self.setup(ui)); edges(ui); return; }
         egui::Panel::left("pages").exact_size(132.0).resizable(false).show_separator_line(false).frame(bar(Margin::symmetric(10, 4))).show(ui, |ui| for (page, name) in PAGES {
             let on = self.page == page; let t = RichText::new(name).size(15.0); let r = ui.add_sized([112.0, 34.0], egui::Button::selectable(on, if on { t.strong().color(p.ink) } else { t.color(p.dim) }).fill(if on { p.sel } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).right_text("")); r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name)); if on { ui.painter().rect_filled(egui::Rect::from_min_size(r.rect.left_top() + vec2(0.0, 8.0), vec2(3.0, 18.0)), 2.0, p.green); } if r.clicked() { self.go(page); }
         });
         egui::CentralPanel::default().frame(bar(Margin { left: 6, right: 6, top: 2, bottom: 0 })).show(ui, |ui| {
             for (i, w) in self.view.warnings.clone().into_iter().enumerate() { Frame::new().fill(p.card).stroke(Stroke::new(1.0, p.amber)).corner_radius(10).inner_margin(10).show(ui, |ui| ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| { if ui.button("Dismiss").clicked() { self.act(Do::Dismiss(i)); } ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(&w).wrap())); }))); ui.add_space(8.0); }
-            ScrollArea::vertical().id_salt(self.page as u8).auto_shrink(false).show(ui, |ui| { Frame::new().inner_margin(Margin { right: 12, ..Default::default() }).show(ui, |ui| { let v = self.view.clone(); match self.page { Page::Overview => self.overview(ui, &v), Page::Battery => self.battery(ui, &v), Page::Graphs => graphs(ui, &v), Page::Fans => self.fans(ui, &v), Page::Lighting => self.lighting(ui, &v), Page::Games => self.games(ui, &v), Page::Startup => self.startup(ui, &v), Page::Pc => self.pc(ui, &v) } }); });
+            ScrollArea::vertical().id_salt(self.page as u8).auto_shrink(false).show(ui, |ui| { Frame::new().inner_margin(Margin { right: 12, ..Default::default() }).show(ui, |ui| { let v = self.view.clone(); match self.page { Page::Overview => self.overview(ui, &v), Page::Battery => self.battery(ui, &v), Page::Graphs => graphs(ui, &v), Page::Fans => self.fans(ui, &v), Page::Lighting => self.lighting(ui, &v), Page::Games => self.games(ui, &v), Page::Startup => self.startup(ui, &v), Page::Pc => self.pc(ui, &v), Page::Optimise => self.optimise(ui, &v) } }); });
         });
         edges(ui);
     }
@@ -59,6 +67,34 @@ impl Window {
             for t in NOTICE { ui.add(egui::Label::new(RichText::new(t).size(15.0)).wrap()); ui.add_space(8.0); }
             ui.horizontal(|ui| { if main_button(ui, true, "I understand and accept") { self.act(Do::Accept); } if ui.button("Quit").clicked() { self.out.push(Out::Quit); } });
         }); }); });
+    }
+    /// Shown once, after the notice: what was found here, what GreenAnt can do with it, and the question about full control.
+    fn setup(&mut self, ui: &mut Ui) {
+        let v = self.view.clone(); ScrollArea::vertical().show(ui, |ui| { ui.columns(2, |c| {
+            card(&mut c[0], "Your computer", |ui| match &v.pc { Some(pc) => { draw::big(ui, pc.title(), 20.0); note(ui, format!("{}, {}, {:.0} GB memory", pc.system, pc.processor, pc.memory_gb)); let n = pc::advice(pc, &v.offers, pc::Date::today()).iter().filter(|t| t.level != pc::Level::Good).count(); note(ui, match n { 0 => "No driver or device problems found.".into(), 1 => "1 driver or device to look at, on the My PC page.".into(), n => format!("{n} drivers or devices to look at, on the My PC page.") }); } None => note(ui, "Looking at your computer…") });
+            card(&mut c[0], "What GreenAnt can control here", |ui| reach(ui, &v));
+            card(&mut c[1], "Give GreenAnt full control?", |ui| { for t in CONTROL { ui.add(egui::Label::new(t).wrap()); ui.add_space(4.0); }
+                ui.horizontal(|ui| { if main_button(ui, true, "I agree to full control") { self.act(Do::Control(true)); self.go(Page::Optimise); } if ui.button("Not now").clicked() { self.act(Do::Control(false)); } }); note(ui, "If you choose Not now, everything still works and you change settings yourself."); });
+        }); });
+    }
+    fn optimise(&mut self, ui: &mut Ui, v: &View) {
+        let s = &v.settings; ui.columns(2, |c| {
+            card(&mut c[0], "Optimise this computer", |ui| {
+                ui.horizontal_wrapped(|ui| for g in Goal::ALL { if ui.selectable_label(self.goal == g, g.name()).clicked() { self.goal = g; } }); ui.add_space(4.0);
+                let plan = optimise::plan(self.goal, v); if plan.is_empty() { ui.label("Already set up for this. Nothing to change."); } else { note(ui, "This would:"); for p in &plan { ui.add(egui::Label::new(format!("• {}", p.text())).wrap()); } }
+                ui.add_space(4.0); if main_button(ui, s.full_control && !plan.is_empty(), "Make these changes") { self.act(Do::Optimise(self.goal)); } if !s.full_control { note(ui, "Agree to full control first."); }
+                if s.before.is_some() { ui.separator(); note(ui, "Your earlier settings are saved."); ui.horizontal_wrapped(|ui| { if ui.button("Put everything back").clicked() { self.act(Do::Undo); } if ui.button("Keep the changes").on_hover_text("Forgets the earlier settings, so the next change starts a new way back").clicked() { self.act(Do::Keep); } }); }
+                note(ui, "This optimiser uses fixed rules on your computer. It isn't an online AI.");
+            });
+            card(&mut c[0], "Full control", |ui| { for t in CONTROL { note(ui, t); } let mut on = s.full_control; if check(ui, &mut on, "I agree to full control").changed() { self.act(Do::Control(on)); } });
+            card(&mut c[1], "Your AI agent", |ui| {
+                note(ui, "An AI app that supports MCP, such as Claude, can read this computer's status and tune it with the same controls."); warn(ui, AGENT);
+                let mut on = s.agent; ui.add_enabled_ui(s.full_control, |ui| if check(ui, &mut on, "Let my AI agent use GreenAnt").changed() { self.act(Do::Agent(on)); });
+                if s.agent { if ui.button("Copy the setup for my AI app").clicked() && let Some(t) = agent::setup() { ui.ctx().copy_text(t); } note(ui, "Paste it into your AI app's MCP settings, then ask it to optimise your computer. GreenAnt must be running."); }
+                if !v.agent_log.is_empty() { ui.separator(); note(ui, "What it did, newest first:"); for l in v.agent_log.iter().take(8) { ui.add(egui::Label::new(l).wrap()); } }
+            });
+            card(&mut c[1], "What GreenAnt can control here", |ui| reach(ui, v));
+        });
     }
     fn top(&mut self, ui: &mut Ui) {
         let p = paint_of(ui); let ctx = ui.ctx().clone(); let drag = ui.interact(ui.max_rect(), ui.id().with("move"), Sense::click_and_drag()); let big = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -244,3 +280,4 @@ pub fn style(ctx: &egui::Context) {
     for (t, dark) in [(egui::Theme::Dark, true), (egui::Theme::Light, false)] { ctx.set_visuals_of(t, draw::visuals(dark)); }
     ctx.all_styles_mut(|s| { s.spacing.item_spacing = vec2(8.0, 8.0); s.spacing.button_padding = vec2(12.0, 6.0); s.spacing.interact_size.y = 26.0; s.spacing.window_margin = Margin::same(8); s.visuals.menu_corner_radius = CornerRadius::same(8); for (_, f) in &mut s.text_styles { f.size = f.size.max(12.0) * 1.08; } });
 }
+fn reach(ui: &mut Ui, v: &View) { let p = paint_of(ui); for (n, r) in optimise::abilities(v) { let (mark, colour, why) = match r { Reach::Yes => ("✔", p.green, ""), Reach::Needs(w) => ("•", p.amber, w), Reach::No(w) => ("–", p.dim, w) }; ui.horizontal_wrapped(|ui| { ui.colored_label(colour, mark); ui.label(n); if !why.is_empty() { note(ui, if mark == "•" { format!("Needs {why}") } else { format!("No: {why}") }); } }); } }
