@@ -1,0 +1,3 @@
+# Windows: load system libraries from System32 only, so a file planted next to GreenAnt is never used, and need no extra runtime.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "link-arg=/DEPENDENTLOADFLAG:0x800", "-C", "target-feature=+crt-static", "-C", "control-flow-guard"]

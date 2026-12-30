@@ -1,0 +1,7 @@
+#![cfg(windows)]
+use greenant_hw::windows::*; use greenant_core::pc::Part;
+#[test] fn only_built_in_drives() { assert!(is_local("C:\\Windows\\explorer.exe")); for f in ["", "C:", "C:x.exe", "explorer.exe", "\\\\host\\share\\a.exe", "//host/share/a.exe", "\\\\?\\C:\\a.exe", "1:\\a.exe", "é:\\a"] { assert!(!is_local(f), "{f}"); } }
+#[test] fn programs_in_commands() { for (c, e) in [("\"C:\\A B\\c.exe\" -x", Some("C:\\A B\\c.exe")), ("C:\\A B\\C.EXE /s", Some("C:\\A B\\C.EXE")), ("", None), ("\"", None), (".exe", None), ("%NoSuchThing%\\a.exe", Some("%NoSuchThing%\\a.exe")), ("%", None), ("ü%%é.exe", Some("ü%%é.exe"))] { assert_eq!(exe_of(c).as_deref(), e, "{c}"); } }
+#[test] fn startup_marks() { assert!(is_on(None) && is_on(Some(&[])) && is_on(Some(&mark(true, 5))) && !is_on(Some(&mark(false, 5)))); assert_eq!(mark(false, 1)[4], 1); }
+#[test] fn ids_and_versions() { assert_eq!(usb_id("USB\\VID_1532&PID_0084\\1"), Some((0x1532, 0x84))); for b in ["", "USB\\VID_", "VID_15é2&PID_1", "PID_0001"] { assert_eq!(usb_id(b), None); } assert_eq!(version("NVIDIA GeForce RTX", "32.0.15.7283"), "572.83"); assert_eq!(version("Intel", "1.2"), "1.2"); assert_eq!(version("NVIDIA GeForce", "é"), "é"); }
+#[test] fn faults() { assert_eq!((problem(0), problem(22), problem(45)), (None, None, None)); assert!(problem(28).is_some() && problem(999).unwrap().contains("999")); assert_eq!(part_of("display"), Part::Graphics); }

@@ -6,7 +6,7 @@ namespace GreenAnt;
 /// four modes, and the battery care setting, using only the values the maker uses or a lower processor
 /// watt limit. The laptop's firmware runs the curve by itself, so the fans still
 /// respond to heat if GreenAnt or Windows stops.
-sealed class FanController : IDisposable
+sealed class FanController : IFans
 {
     const int Table = 0x0F00, Size = 96, Zones = 16;
     readonly ManagementObject _wmi; readonly ManagementBaseObject _ask; // kept, because looking it up each time is slow
@@ -14,7 +14,7 @@ sealed class FanController : IDisposable
     FanController(ManagementObject wmi) { _wmi = wmi; _ask = wmi.GetMethodParameters("GetSetULong"); }
 
     /// Later: the controller may simply not be ready yet. The maker's own service sets it up some time after Windows starts.
-    public static FanController? Open(out string why, out bool later)
+    public static IFans? Open(out string why, out bool later)
     {
         later = false;
         why = "This laptop model hasn't been tested with GreenAnt fan control yet.";
@@ -68,6 +68,8 @@ sealed class FanController : IDisposable
             }
         }
     }
+    /// True if the temperature steps of both fans are the ones GreenAnt uses.
+    public static bool IsGreenAnt(byte[] t) { var o = Build(FanCurve.Default, FanCurve.Default); return t.Length == Size && t.AsSpan(0, 32).SequenceEqual(o.AsSpan(0, 32)) && t.AsSpan(48, 32).SequenceEqual(o.AsSpan(48, 32)); }
     /// True if any whole section (temperatures or speeds of either fan) still matches ours.
     public static bool IsMix(byte[] t, byte[] ours) { for (int at = 0; at < Size; at += Zones) if (t.AsSpan(at, Zones).SequenceEqual(ours.AsSpan(at, Zones))) return true; return false; }
     public static bool LooksValid(byte[] t)
@@ -113,7 +115,7 @@ sealed class FanController : IDisposable
             foreach (var (address, value) in limits) if (Read(address) != value) Send(address, value);
             Send(0x0751, (byte)(bits & 0x4F | ModeBits[m]));
             if (limit > 0) Send(0x0727, (byte)(custom | 0x40));
-            Thread.Sleep(300); if (LaptopMode() == m && Watts() == limit) return true;
+            Thread.Sleep(300); if (LaptopMode() == m && Watts() == limit && ModeSettings.All(x => Read(x.Address) == x.Values[m]) && limits.All(x => Read(x.Item1) == x.Item2)) return true;
         }
         return false;
     }

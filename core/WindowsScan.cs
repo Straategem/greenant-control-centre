@@ -22,7 +22,7 @@ static class WindowsScan
         {
             string id = Text(d, "DeviceID"), name = Scanner.Clean(Text(d, "Name"));
             if (Problem(Convert.ToInt32(d.GetValueOrDefault("ConfigManagerErrorCode") ?? 0)) is { } p && !Virtual(id)) devices.Add(new(PartOf(Text(d, "PNPClass")), name == "" ? "Unknown device" : name, "", id, Problem: p));
-            if (UsbId(id) is { } u) usb.Add(new(u.Maker, u.Model, name));
+            if (!Virtual(id) && UsbId(id) is { } u) usb.Add(new(u.Maker, u.Model, name));
         }
         return new(Os.Windows, $"{Text(os, "Caption").Replace("Microsoft ", "").Trim()} (build {Text(os, "BuildNumber")})", maker, model, Scanner.Clean(Text(cpu, "Name")), Environment.ProcessorCount,
             Math.Round(Convert.ToDouble(sys?.GetValueOrDefault("TotalPhysicalMemory") ?? 0) / (1L << 30)), Rows("SELECT DeviceID FROM Win32_Battery").Count > 0, devices, usb);

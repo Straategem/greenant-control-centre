@@ -17,7 +17,7 @@ static class MakerCurves
             var name = profile.RootElement.GetProperty("FAN").GetProperty("TableName").GetString(); if (name is not { Length: 4 } || name[0] != 'M' || name[1] != Section[mode][0] || name[2] != 'T' || !char.IsAsciiDigit(name[3])) return null;
             using var table = Open(Path.Combine(dir, "UserFanTables", name + ".json"));
             var t = new byte[96]; Half(table.RootElement.GetProperty("CPU"), 0); Half(table.RootElement.GetProperty("GPU"), 48);
-            return FanController.LooksValid(t) ? t : null;
+            return IsSafe(t, mode) ? t : null;
 
             void Half(JsonElement rows, int at)
             {
@@ -26,6 +26,13 @@ static class MakerCurves
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return null; }
+    }
+    /// Beyond being well formed: steps rise, the last one starts by 95 °C, and the top speed suits the mode's power.
+    public static bool IsSafe(byte[] t, int mode)
+    {
+        if (!FanController.LooksValid(t)) return false; int least = mode == 0 ? 50 : 75;
+        foreach (int at in new[] { 0, 48 }) { int last = 0; for (int i = 0; i < 16; i++) { int up = t[at + i]; if (up == 255) break; if (up < last) return false; last = up; } if (last > 95 || t[at + 47] < least * 2) return false; }
+        return true;
     }
     static JsonDocument Open(string file) => JsonDocument.Parse(File.ReadAllText(file));
 }

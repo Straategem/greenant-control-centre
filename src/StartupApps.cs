@@ -51,10 +51,12 @@ static class StartupApps
     /// Some entries have names like "GoogleChromeAutoLaunch_A822CA…", so prefer the program's own description.
     static string Label(string name, string command)
     {
-        try { if (ExeOf(command) is { } exe && !Helpers.Contains(Path.GetFileNameWithoutExtension(exe)) && File.Exists(exe) && System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileDescription?.Trim() is { Length: > 0 and <= 60 } d) return d; }
+        try { if (ExeOf(command) is { } exe && !Helpers.Contains(Path.GetFileNameWithoutExtension(exe)) && IsLocal(exe) && File.Exists(exe) && System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileDescription?.Trim() is { Length: > 0 and <= 60 } d) return d; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
         return name;
     }
+    /// Looking at a file on another computer would make Windows connect to it.
+    public static bool IsLocal(string file) { try { return file.Length > 3 && char.IsAsciiLetter(file[0]) && file[1] == ':' && file[2] == '\\' && new DriveInfo(file[..3]).DriveType == DriveType.Fixed; } catch (Exception e) when (e is ArgumentException or IOException) { return false; } }
     /// These only start something else, so their own description would mislead.
     static readonly HashSet<string> Helpers = new(StringComparer.OrdinalIgnoreCase) { "rundll32", "cmd", "powershell", "pwsh", "wscript", "cscript", "mshta", "explorer" };
     public static string? ExeOf(string command)

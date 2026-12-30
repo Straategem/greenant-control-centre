@@ -12,6 +12,7 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: dotnet build fanservice -c Release
       - run: dotnet run --project tests -c Release
+      - run: dotnet run --project tests-service -c Release
       - run: ./check-privacy.ps1
         shell: pwsh
   core:
@@ -24,3 +25,12 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: dotnet run --project tests-core -c Release
       - run: dotnet run --project cli -c Release -- scan
+  rust:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: rust } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: cargo test --workspace --locked
+      - run: cargo run --locked -p greenant-hw --example look
