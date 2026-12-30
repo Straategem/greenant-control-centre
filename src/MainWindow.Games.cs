@@ -21,7 +21,7 @@ public partial class MainWindow
             if (now == _playing && (now != null || _e.S.GameLights == null)) return;
             var was = _playing; _playing = now; await Task.Run(() => _e.SetGame(now, ac));
             if (was?.Lights != now?.Lights || now == null) { LightsBack(); if (now is { Lights.Length: > 0 }) LightsOn(now.Lights); }
-            ListGames(); Refresh();
+            ListGames(); Pace(); Refresh();
         }
         finally { _looking = false; }
     }

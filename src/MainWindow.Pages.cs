@@ -7,7 +7,7 @@ namespace GreenAnt;
 /// The Battery, Fans and Lighting tabs.
 public partial class MainWindow
 {
-    readonly Lighting _lights = new(); readonly NvidiaApps _nvApps = new();
+    readonly Lighting _lights = new(); readonly NvidiaApps _nvApps = new(); readonly BusyPrograms _busyApps = new();
     int[] _cpu = FanCurve.MakeSafe(null, FanCurve.CpuFloor), _gpu = FanCurve.MakeSafe(null, FanCurve.GpuFloor); bool _onGpu, _curvesLoaded, _fanEdited; FanStatus? _fan;
 
     Brush B(string key) => (Brush)FindResource(key);
@@ -23,7 +23,7 @@ public partial class MainWindow
     // ---- battery ----
     async Task ShowBatteryPage()
     {
-        var (b, g, apps, report, check) = await Task.Run(() => { var b = Hardware.ReadBattery(); return (b, Hardware.ReadGraphics(), _nvApps.Read(), BatteryReport.Read(_e.HistoryFile, b.FullWh), GraphicsCheck.Read()); }); ShowSwitchCheck(g, check);
+        var (b, g, apps, report, check, busy) = await Task.Run(() => { var b = Hardware.ReadBattery(); return (b, Hardware.ReadGraphics(), _nvApps.Read(), BatteryReport.Read(_e.HistoryFile, b.FullWh), GraphicsCheck.Read(), _busyApps.Read()); }); ShowBusy(busy); ShowSwitchCheck(g, check);
         AwakeRows.Children.Clear();
         AwakeNote.Text = !g.NvidiaPresent ? "This laptop has no NVIDIA chip switched on." : g.NvidiaAsleep ? "Nothing. The NVIDIA chip is asleep."
             : !g.IntelPresent ? "It can't sleep in this setup, because it runs every screen. Once Intel graphics are on, the programs below are the ones to look at." : "Close these, or set them to Power saving in Windows Settings > System > Display > Graphics. A screen plugged into the NVIDIA chip also keeps it awake.";
@@ -32,6 +32,11 @@ public partial class MainWindow
         int total = report.Sum(r => r.Minutes);
         ReportNote.Text = total == 0 ? "Turn this on, then use the laptop unplugged for 15 minutes to see your real power use." : "Average power use on battery, and how long a full charge would last at that rate.";
         foreach (var r in report) ReportRows.Children.Add(Line(r.Setup, r.Minutes < 5 ? $"{r.Minutes} of 5 minutes needed" : $"{r.Watts:0.0} W   {r.HoursFull:0.0} hours"));
+    }
+    void ShowBusy(List<BusyPrograms.Row>? all)
+    {
+        if (all == null) return; BusyRows.Children.Clear(); foreach (var r in all.Take(6)) BusyRows.Children.Add(Line(r.Name, $"{r.Percent:0.0}%"));
+        BusyNote.Text = all.Count == 0 ? "Nothing much. That's ideal for battery life." : "The busiest programs right now. Closing ones you don't need helps the battery and keeps the laptop cooler.";
     }
     UIElement Line(string left, string right)
     {

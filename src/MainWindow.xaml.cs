@@ -33,7 +33,7 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => Refresh(); Pace(); _timer.Start(); Refresh(); StartGames(); UseKeys();
     }
     bool Shown => IsVisible && WindowState != WindowState.Minimized;
-    void Pace() { _timer.Interval = TimeSpan.FromSeconds(!Shown ? 30 : _onAc ? 2 : 5); if (Shown) Refresh(); }
+    void Pace() { _timer.Interval = TimeSpan.FromSeconds(!Shown ? _playing != null ? 5 : 30 : _onAc ? 2 : 5); if (Shown) Refresh(); }
     public void Reveal() { Show(); WindowState = WindowState.Normal; Activate(); }
     void Quit() { _gameTimer.Stop(); LightsBack(); _e.Restore(); DropLimit(); _exit = true; _tray!.Visible = false; Application.Current.Shutdown(); }
     protected override void OnClosing(CancelEventArgs a) { if (!_exit && _tray != null) { a.Cancel = true; Hide(); } base.OnClosing(a); }
@@ -47,12 +47,12 @@ public partial class MainWindow : Window
     /// Reads the hardware off the UI thread, then draws it.
     public async Task RefreshOnce(bool act)
     {
-        bool shown = Shown || !act;
+        bool shown = Shown || !act, watch = shown || _playing != null; // keep the graphs going while you play
         var (b, g, p, hz, bright, s) = await Task.Run(() =>
         {
             var b = Hardware.ReadBattery(); if (act) _e.Update(b.OnAc);
             var g = Hardware.ReadGraphics(); var p = shown ? Hardware.FindPanel() : null;
-            return (b, g, p, p == null ? 0 : Hardware.RefreshRate(p.Device), p == null ? -1 : Hardware.Brightness(), shown ? _m.Read(b.OnAc || !g.IntelPresent) : null);
+            return (b, g, p, p == null ? 0 : Hardware.RefreshRate(p.Device), p == null ? -1 : Hardware.Brightness(), watch ? _m.Read(b.OnAc || !g.IntelPresent) : null);
         });
         bool changed = _onAc != b.OnAc; _onAc = b.OnAc; if (changed) { Pace(); if (act) LookForGames(); }
         if (b.Watts > 0) { _watts.Enqueue(b.Watts); while (_watts.Count > 12) _watts.Dequeue(); }
@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         var btns = new[] { M0, M1, M2, M3 }; _painting = true; for (int i = 0; i < 4; i++) btns[i].IsChecked = (int)_e.Current == i; _painting = false;
         Last.Text = _playing is { } pg ? $"Playing {pg.Name}. {_e.LastAction}" : _e.LastAction;
         ShowLaptopMode(); ShowWatts(); if (act) SyncLaptopMode(); await ShowHealth(act); await ShowCare(b, act);
-        CheckHeat(s); await CheckDrives(act); if (s == null) return; await RefreshPage();
+        CheckHeat(s); await CheckDrives(act); if (s == null) return; if (shown) await RefreshPage();
         double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); ShowGraphs(s, ram);
         foreach (var (val, v) in new[] { (GpuVal, s.Gpu), (CpuVal, s.Cpu), (RamVal, ram), (DiskVal, s.Disk) }) { val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }
         var cpu = new List<string>(); if (_cpuTemp > 0) cpu.Add($"{_cpuTemp} °C"); if (s.CpuWatts is { } cw) cpu.Add($"{cw:0} W"); CpuNote.Text = $"{string.Join(", ", cpu)}\n{Environment.ProcessorCount} threads".Trim(); RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} of {s.DriveTotalGb:0} GB free{DriveNote}"; DiskNote.SetResourceReference(ForegroundProperty, _driveSaid != null || used >= 90 ? "Amber" : "Dim");

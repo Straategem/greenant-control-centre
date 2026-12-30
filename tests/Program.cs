@@ -70,6 +70,11 @@ Is("lines break at missing readings and gaps", string.Join("|", UsageHistory.Lin
 uh.Add(U(400, 60)); Is("old readings are dropped", uh.All.Count, 1); uh.Add(U(10, 70)); Is("a clock change starts again", uh.All.Count, 1);
 Is("scale stays at its least", UsageHistory.Top(30, 50), 50.0); Is("scale grows", UsageHistory.Top(110, 50), 150.0); Is("scale covers anything", UsageHistory.Top(1500, 50), 1500.0);
 
+// Busy programs
+BusyPrograms.Seen P(int id, string n, double s) => new(id, n, TimeSpan.FromSeconds(s));
+var busy = BusyPrograms.Compare([P(1, "a", 10), P(2, "a", 0), P(3, "b", 5), P(4, "idle", 1), P(5, "old", 9)], [P(1, "a", 12), P(2, "a", 2), P(3, "b", 6), P(4, "idle", 1), P(5, "new", 99), P(6, "b", 50)], TimeSpan.FromSeconds(2), 10);
+Is("busy programs are added up and sorted", string.Join("|", busy.Select(r => $"{r.Name}={r.Percent:0}")), "a=20|b=5"); Is("no time passed", BusyPrograms.Compare([], [], TimeSpan.Zero, 8).Count, 0);
+
 // Settings: damaged or hand-edited files must never stop the app
 Is("broken file gives defaults", With("{ not json").S.AutoSaver, true); Is("and keeps a copy", File.Exists(file + ".bad"), true);
 var s = With("""{"WattLimits":[9999,-5,1],"BatteryBrightness":500,"Selected":42,"Games":null,"GameLights":{"x":null,"y":{"Before":{"Colour":"red","Brightness":5},"During":null}},"Lights":{"k":{"Colour":"bad","Brightness":5},"ok":{"Colour":"#112233","Brightness":900}},"GameRefresh":-3,"BackgroundApps":null}""").S;

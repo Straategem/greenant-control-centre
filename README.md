@@ -11,12 +11,13 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 ## What it does
 
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
-- **Usage graphs:** the last five minutes of graphics, processor, memory, drive, temperature and power. They record while the window is open and are never saved.
+- **Usage graphs:** the last five minutes of graphics, processor, memory, drive, temperature and power. They record while the window is open or one of your games is running, and are never saved.
 - **Four modes:** Battery Saver, Quiet, Balanced and Performance.
 - **Processor watt limits:** set how much power the processor may use in each mode, on tested models with the optional service. Battery Saver starts at 25 W.
 - **Automatic battery saving:** when you unplug, it turns off processor turbo, favours efficient cores, drops the laptop screen to 60 Hz, lowers brightness and slows background apps. Your own settings come back when you plug in, even after a crash.
 - **Battery monitor:** power draw in watts and time left, based on what your laptop is really using.
 - **Graphics check:** warns you when the NVIDIA chip can't sleep, a common cause of poor battery life. Before you change graphics mode, it also checks for a second Windows install and a missing Intel driver.
+- **What's using the processor:** the busiest programs right now, so you know what to close.
 - **What's keeping NVIDIA awake:** lists the programs using the NVIDIA chip.
 - **Battery health:** shows how much charge your battery holds compared with new, and warns you once when it drops below 80%, and again below 60%.
 - **Battery care:** a charge reminder at 20% and tips on any laptop. On tested models with the optional service, also a charge limit with three levels and a one-time full charge.

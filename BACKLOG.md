@@ -3,8 +3,6 @@
 What's done, what's next and what's stuck. Tested on one laptop so far: an AfterShock Rift 16X.
 
 ## Next
-- Keep recording the graphs while a game runs, so you can look back afterwards.
-- Show which programs use the most processor, since that drains the battery too.
 - SSD wear and temperature. Windows only gives these to admins, so it would need the optional service.
 - Reactive lighting: colours that follow the mode, temperature or battery level.
 - A Windows key lock while playing.
@@ -13,6 +11,7 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 
 ## Needs a real check
 - The laptop service connecting by itself after a real restart (it used to give up if the fan controller was slow to start).
+- Graphs that keep recording while a real game runs.
 - Heat warnings on a laptop that is really overheating.
 - Game profiles with a wide range of games, especially ones that start through a launcher.
 - The performance button in each mode, with watt limits set.
@@ -29,5 +28,5 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - RGB lighting with a colour picker, device pictures and lighting profiles.
 - Game profiles, heat warnings, startup apps, drive health and mode shortcuts.
 - Your own list of apps for Battery Saver to slow down.
-- Usage graphs.
+- Usage graphs, and the programs using the most processor.
 - Automated tests, a local error log and a size limit on the history file.
