@@ -90,4 +90,6 @@ Run the checks before you send a change: `dotnet run --project tests -c Release`
 
 Support for more laptops is the most useful thing you can add. Please open an issue with your model and what works. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
 
+Lovingly made by [Straategem](https://github.com/Straategem).
+
 GreenAnt is an independent project, not connected to or endorsed by any laptop maker. Brand names belong to their owners. Released under the [MIT licence](LICENSE).
