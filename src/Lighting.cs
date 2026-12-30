@@ -89,6 +89,8 @@ sealed class Lighting
         _watch.Start();
     }
     void Add(Light l) { lock (_all) _all[l.Id] = l; Arrived?.Invoke(l); Changed?.Invoke(); }
+    /// Gives colours already on their way a moment to arrive, for when GreenAnt is closing.
+    public void Finish(int ms) { for (var until = Environment.TickCount64 + ms; Environment.TickCount64 < until; Thread.Sleep(20)) lock (_next) if (!_sending) return; }
     /// Only the newest colour for each light is sent, so dragging in the picker stays smooth.
     public void Set(Light l, byte r, byte g, byte b, int pct, bool keep)
     {

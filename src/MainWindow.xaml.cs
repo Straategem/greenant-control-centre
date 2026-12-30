@@ -11,13 +11,12 @@ public partial class MainWindow : Window
 {
     readonly Engine _e = new(); readonly Metrics _m = new(); readonly LaptopButton _button = new();
     readonly DispatcherTimer _timer = new(); readonly System.Windows.Forms.NotifyIcon? _tray; readonly Queue<double> _watts = new();
-    readonly bool _ready; bool _busy, _exit, _again, _painting, _onAc = true; DateTime _lastLog;
+    bool _ready, _busy, _exit, _again, _painting, _onAc = true; DateTime _lastLog;
 
     public MainWindow(bool preview)
     {
         InitializeComponent();
-        AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton; RemindBox.IsChecked = _e.S.ChargeReminder; HeatBox.IsChecked = _e.S.HeatAlerts; KeysBox.IsChecked = _e.S.ModeKeys; ShowCalmApps();
-        BrightSlider.Value = _e.S.BatteryBrightness; ShowBright();
+        ShowOptions();
         UseTheme(Light); Curve.Edited += CurveEdited; Picker.Picked += ColourPicked; ShowCurve();
         StartWatts(); ShowDonate(); _ready = true; StartLights(); ListGames();
         if (preview) return;
@@ -32,10 +31,18 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => Pace(); StateChanged += (_, _) => Pace();
         _timer.Tick += (_, _) => Refresh(); Pace(); _timer.Start(); Refresh(); StartGames(); UseKeys();
     }
+    /// Sets every control from your settings, without the controls answering back.
+    void ShowOptions()
+    {
+        bool was = _ready; _ready = false;
+        AutoBox.IsChecked = _e.S.AutoSaver; HzBox.IsChecked = _e.S.LowerRefresh; CalmBox.IsChecked = _e.S.CalmBackgroundApps; LogBox.IsChecked = _e.S.KeepBatteryHistory; ButtonBox.IsChecked = _e.S.FollowButton; RemindBox.IsChecked = _e.S.ChargeReminder; HeatBox.IsChecked = _e.S.HeatAlerts; KeysBox.IsChecked = _e.S.ModeKeys; ShowCalmApps();
+        BrightSlider.Value = _e.S.BatteryBrightness; ShowBright(); ShowFollow(); SetWatts();
+        _ready = was;
+    }
     bool Shown => IsVisible && WindowState != WindowState.Minimized;
     void Pace() { _timer.Interval = TimeSpan.FromSeconds(!Shown ? _playing != null ? 5 : 30 : _onAc ? 2 : 5); if (Shown) Refresh(); }
     public void Reveal() { Show(); WindowState = WindowState.Normal; Activate(); }
-    void Quit() { _gameTimer.Stop(); LightsBack(); _e.Restore(); DropLimit(); _exit = true; _tray!.Visible = false; Application.Current.Shutdown(); }
+    void Quit() { _gameTimer.Stop(); LightsBack(); if (_follow != null) { _follow = null; SendAll(); } _lights.Finish(1500); _e.Restore(); DropLimit(); _exit = true; _tray!.Visible = false; Application.Current.Shutdown(); }
     protected override void OnClosing(CancelEventArgs a) { if (!_exit && _tray != null) { a.Cancel = true; Hide(); } base.OnClosing(a); }
 
     async void Refresh()
@@ -47,7 +54,7 @@ public partial class MainWindow : Window
     /// Reads the hardware off the UI thread, then draws it.
     public async Task RefreshOnce(bool act)
     {
-        bool shown = Shown || !act, watch = shown || _playing != null; // keep the graphs going while you play
+        bool shown = Shown || !act, watch = shown || _playing != null || _onAc && _e.S.Follow == LightFollow.Temperature; // keep the graphs going while you play
         var (b, g, p, hz, bright, s) = await Task.Run(() =>
         {
             var b = Hardware.ReadBattery(); if (act) _e.Update(b.OnAc);
@@ -64,6 +71,7 @@ public partial class MainWindow : Window
         var btns = new[] { M0, M1, M2, M3 }; _painting = true; for (int i = 0; i < 4; i++) btns[i].IsChecked = (int)_e.Current == i; _painting = false;
         Last.Text = _playing is { } pg ? $"Playing {pg.Name}. {_e.LastAction}" : _e.LastAction;
         ShowLaptopMode(); ShowWatts(); if (act) SyncLaptopMode(); await ShowHealth(act); await ShowCare(b, act);
+        _percent = b.Percent; _gpuTemp = s?.GpuTemp ?? 0; if (act) FollowNow();
         CheckHeat(s); await CheckDrives(act); if (s == null) return; if (shown) await RefreshPage();
         double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); ShowGraphs(s, ram);
         foreach (var (val, v) in new[] { (GpuVal, s.Gpu), (CpuVal, s.Cpu), (RamVal, ram), (DiskVal, s.Disk) }) { val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }

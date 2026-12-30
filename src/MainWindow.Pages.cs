@@ -86,14 +86,14 @@ public partial class MainWindow
         Task.Run(_lights.Start);
     }
     /// Only touches lights you have picked a colour for.
-    void Send(Light l, bool keep) { if (_e.S.Lights.TryGetValue(l.Id, out var c)) { var x = Parse(c.Colour); _lights.Set(l, x.R, x.G, x.B, c.Brightness, keep); } }
+    void Send(Light l, bool keep) { if (_e.S.Lights.TryGetValue(l.Id, out var c)) { var see = Shaded(c); var x = Parse(see.Colour); _lights.Set(l, x.R, x.G, x.B, c.Brightness, keep && see == c); } }
     void SendAll() { foreach (var l in _lights.All) if (!l.NeedsFocus || IsActive) Send(l, false); }
     void ListLights()
     {
         var was = Picked?.Id; var all = _lights.All; LightList.Items.Clear();
         foreach (var l in all)
         {
-            var pic = new DevicePicture { Width = 72, Height = 46, Margin = new Thickness(0, 0, 14, 0), Kind = l.Kind }; if (_e.S.Lights.TryGetValue(l.Id, out var c)) { pic.Glow = Parse(c.Colour); pic.Level = c.Brightness; }
+            var pic = new DevicePicture { Width = 72, Height = 46, Margin = new Thickness(0, 0, 14, 0), Kind = l.Kind }; if (_e.S.Lights.TryGetValue(l.Id, out var c)) { pic.Glow = Parse(Shaded(c).Colour); pic.Level = c.Brightness; }
             var row = new DockPanel(); row.Children.Add(pic); row.Children.Add(new TextBlock { Text = l.Name, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             var item = new ListBoxItem { Content = row, Tag = l }; System.Windows.Automation.AutomationProperties.SetName(item, l.Name); LightList.Items.Add(item);
         }
@@ -104,10 +104,10 @@ public partial class MainWindow
     void ShowPicked()
     {
         PickPanel.Visibility = Picked == null ? Visibility.Collapsed : Visibility.Visible; if (Picked is not { } l) return;
-        var c = Choice(l); _painting = true; Picker.Show(Parse(c.Colour)); LightSlider.Value = c.Brightness; _painting = false; ShowColour(c);
+        var c = Choice(l); _painting = true; Picker.Show(Parse(c.Colour)); LightSlider.Value = c.Brightness; _painting = false; ShowColour(c); ShowFollow();
         PickName.Text = l.Name; PickPicture.Kind = l.Kind; PickNote.Text = l.NeedsFocus ? "Your colour is also saved in Windows' own lighting settings, so it stays when GreenAnt isn't in front." : "If your laptop maker's app changes these lights, pick your colour again.";
     }
-    void ShowColour(LightChoice c) { Hex.Text = c.Colour; Swatch.Background = new SolidColorBrush(Parse(c.Colour)); LightBright.Text = $"Brightness: {c.Brightness}%"; PickPicture.Glow = Parse(c.Colour); PickPicture.Level = c.Brightness; if (LightList.SelectedItem is ListBoxItem { Content: DockPanel d } && d.Children[0] is DevicePicture pic && _e.S.Lights.ContainsKey(Picked!.Id)) { pic.Glow = PickPicture.Glow; pic.Level = c.Brightness; } }
+    void ShowColour(LightChoice c) { Hex.Text = c.Colour; Swatch.Background = new SolidColorBrush(Parse(c.Colour)); LightBright.Text = $"Brightness: {c.Brightness}%"; PickPicture.Glow = Parse(Picked is { } p ? Seen(p).Colour : c.Colour); PickPicture.Level = c.Brightness; if (LightList.SelectedItem is ListBoxItem { Content: DockPanel d } && d.Children[0] is DevicePicture pic && _e.S.Lights.ContainsKey(Picked!.Id)) { pic.Glow = PickPicture.Glow; pic.Level = c.Brightness; } }
     void Use(Light l, LightChoice c, bool done) { _e.S.Lights[l.Id] = c; Send(l, done); if (done) { _e.Save(); ListProfiles(); } }
     void ColourPicked(Color x, bool done) { if (Picked is not { } l) return; var c = Choice(l) with { Colour = $"#{x.R:X2}{x.G:X2}{x.B:X2}" }; Use(l, c, done); ShowColour(c); }
     void LightChanged(object o, RoutedPropertyChangedEventArgs<double> a) { if (!_ready || _painting || Picked is not { } l) return; var c = Choice(l) with { Brightness = (int)LightSlider.Value }; Use(l, c, true); ShowColour(c); }

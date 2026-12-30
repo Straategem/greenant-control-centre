@@ -23,6 +23,7 @@ sealed class Settings
     public Dictionary<string, LightChoice> Lights { get; set; } = [];  // your colour for each device
     public const int MaxProfiles = 32;
     public Dictionary<string, Dictionary<string, LightChoice>> LightProfiles { get; set; } = [];  // saved sets of the above, by name
+    public LightFollow Follow { get; set; }               // what the light colours follow, if anything
     public List<GameRule> Games { get; set; } = [];       // settings to use while a game runs
     public bool ModeKeys { get; set; }                    // Ctrl + Alt + F1 to F4, off unless you turn it on
     public bool HeatAlerts { get; set; } = true;
@@ -46,7 +47,7 @@ sealed class Settings
         Lights = CleanLights(Lights);
         if (WattLimits is not { Length: 4 }) WattLimits = [25, 0, 0, 0]; for (int i = 0; i < 4; i++) WattLimits[i] = Math.Clamp(WattLimits[i], 0, 160);
         LightProfiles = (LightProfiles ?? []).Where(p => p.Key.Trim().Length is > 0 and <= 40).Select(p => (p.Key, Value: CleanLights(p.Value))).Where(p => p.Value.Count > 0).Take(MaxProfiles).ToDictionary(p => p.Key, p => p.Value);
-        if (Selected is { } m && !Enum.IsDefined(m)) Selected = null;
+        if (Selected is { } m && !Enum.IsDefined(m)) Selected = null; if (!Enum.IsDefined(Follow)) Follow = LightFollow.Off;
         BackgroundApps = CleanApps(BackgroundApps); Games = GameRule.Clean(Games); if (GameRefresh is < 24 or > 1000) GameRefresh = 0;
         if (GameLights != null) { var before = CleanLights(GameLights.Where(l => l.Value != null).ToDictionary(l => l.Key, l => l.Value.Before)); GameLights = GameLights.Where(l => before.ContainsKey(l.Key) && l.Value.During != null).ToDictionary(l => l.Key, l => l.Value with { Before = before[l.Key] }); }
     }
@@ -113,6 +114,16 @@ sealed class Engine
             if (want == Mode.Saver) { if (!S.SaverActive) Enter(); }
             else { if (S.SaverActive) Leave(); if (!Power.SetMode(want)) Note($"{want}: Windows refused the change"); else if (_applied != null) Note($"{want} mode on"); }
             _applied = want;
+        }
+    }
+    /// Takes on settings from a backup. What's needed to undo changes already made here stays as it is.
+    public void UseSettings(Settings from, bool onAc)
+    {
+        lock (_lock)
+        {
+            var mode = S.Selected; var slowed = S.BackgroundApps; Backup.Take(from, S); S.Selected ??= mode;
+            if (S.SaverActive) Hardware.SetEfficiency(slowed.Except(S.BackgroundApps, StringComparer.OrdinalIgnoreCase), false);
+            _gameOff = false; _override = false; ApplyOptions(); Update(onAc);
         }
     }
     public void Restore() { lock (_lock) { SlowScreen(); if (S.SaverActive) Leave(); } }

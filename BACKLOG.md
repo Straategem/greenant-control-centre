@@ -4,9 +4,6 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 
 ## Next
 - SSD wear and temperature. Windows only gives these to admins, so it would need the optional service.
-- Reactive lighting: colours that follow the mode, temperature or battery level.
-- A Windows key lock while playing.
-- Back up and restore all settings to a file.
 - Ready-made downloads, so nobody needs the .NET SDK. They should be signed first.
 
 ## Needs a real check
@@ -19,6 +16,7 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 ## Parked
 - **Switching graphics mode from GreenAnt.** The setting isn't documented, and a wrong value could leave a black screen. It needs a before-and-after comparison on a real laptop. Until then the Battery tab checks for the two things that have gone wrong: a second Windows install and a missing Intel driver.
 - **Fans and watt limits on other models.** Each one needs testing on real hardware before it's allowed.
+- **Windows key lock while playing.** GreenAnt would have to watch every key you press, which breaks its privacy promise and may upset anti-cheat software. Many gaming keyboards have their own switch for it.
 - **In-game overlay.** Anti-cheat software can object to overlays, so it needs a design that never touches the game.
 - **Graphics card power limits.** On laptops NVIDIA usually locks these.
 
@@ -28,5 +26,6 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - RGB lighting with a colour picker, device pictures and lighting profiles.
 - Game profiles, heat warnings, startup apps, drive health and mode shortcuts.
 - Your own list of apps for Battery Saver to slow down.
+- Lights that follow the mode, battery or temperature, and settings backup and restore.
 - Usage graphs, and the programs using the most processor.
 - Automated tests, a local error log and a size limit on the history file.

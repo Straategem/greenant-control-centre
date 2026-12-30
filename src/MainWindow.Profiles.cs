@@ -12,12 +12,12 @@ public partial class MainWindow
         ProfileList.Items.Clear();
         foreach (var (name, lights) in _e.S.LightProfiles.OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase))
         {
-            bool on = lights.All(l => _e.S.Lights.TryGetValue(l.Key, out var c) && c == l.Value);
+            bool on = _e.S.Follow == LightFollow.Off && lights.All(l => _e.S.Lights.TryGetValue(l.Key, out var c) && c == l.Value);
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             var del = new Button { Content = "Delete", Margin = new Thickness(6, 0, 0, 0) }; AutomationProperties.SetName(del, $"Delete {name}"); DockPanel.SetDock(del, Dock.Right);
             var use = new Button { Content = new TextBlock { Text = name, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis } }; AutomationProperties.SetName(use, name);
             if (on) { use.SetResourceReference(BackgroundProperty, "Sel"); use.SetResourceReference(BorderBrushProperty, "Green"); }
-            use.Click += (_, _) => UseProfile(name);
+            use.Click += (_, _) => { Follow(LightFollow.Off); UseProfile(name); };
             del.Click += (_, _) => { if (Equals(del.Content, "Delete")) { del.Content = "Sure?"; return; } _e.S.LightProfiles.Remove(name); _e.Save(); ProfileNote.Text = $"Deleted {name}."; ListProfiles(); };
             del.LostKeyboardFocus += (_, _) => del.Content = "Delete";
             row.Children.Add(del); row.Children.Add(use); ProfileList.Items.Add(row);

@@ -33,15 +33,16 @@ public partial class MainWindow
     // ---- processor watt limits ----
     int _limit; readonly System.Windows.Threading.DispatcherTimer _wattSave = new() { Interval = TimeSpan.FromMilliseconds(700) };
     (System.Windows.Controls.Slider Slider, System.Windows.Controls.TextBlock Text)[] WattRows => [(W0, W0Text), (W1, W1Text), (W2, W2Text), (W3, W3Text)];
-    void StartWatts()
+    void SetWatts()
     {
         for (int i = 0; i < 4; i++)
         {
             var (slider, _) = WattRows[i]; int max = WattLimit.Max[LaptopModeFor((Mode)i)], w = _e.S.WattLimits[i];
             slider.Minimum = WattLimit.Min; slider.Maximum = max; slider.Value = w <= 0 ? max : Math.Clamp(w, WattLimit.Min, max);
         }
-        _wattSave.Tick += (_, _) => { _wattSave.Stop(); _e.Save(); SyncLaptopMode(); }; ShowWatts(); // wait until the slider rests
+        ShowWatts();
     }
+    void StartWatts() => _wattSave.Tick += (_, _) => { _wattSave.Stop(); _e.Save(); SyncLaptopMode(); }; // wait until the slider rests
     void WattChanged(object o, RoutedPropertyChangedEventArgs<double> a)
     {
         if (!_ready) return; var s = (System.Windows.Controls.Slider)o; int i = int.Parse((string)s.Tag);

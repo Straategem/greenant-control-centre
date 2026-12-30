@@ -31,6 +31,8 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Heat warnings:** tells you when the processor or graphics card stays too hot, not on short spikes. Processor temperature needs a tested model with the optional service.
 - **Drive health:** warns you if Windows thinks a built-in drive is failing.
 - **Mode shortcuts (optional):** Ctrl + Alt + F1 to F4. GreenAnt only hears those four combinations.
+- **Lights that follow:** colours can follow your mode, battery level or temperature. Your own colours are kept.
+- **Settings backup:** save your modes, games and lighting to a file, and restore them later or on another laptop.
 - **Startup apps:** switch off programs that start with Windows, using the same setting as Task Manager, so nothing is deleted.
 - **Light and dark modes.**
 - **Performance button:** follows the button, and on tested models with the optional service also sets the laptop's own mode and the button's light. Works on some Uniwill/Tongfang-built laptops (sold by AfterShock, XMG, Eluktronics and others) when the maker's software is installed.
@@ -83,6 +85,8 @@ GreenAnt is free. If it helps you, you can [donate on Ko-fi](https://ko-fi.com/s
 ## What's next
 
 See [BACKLOG.md](BACKLOG.md) for finished work, plans and known problems.
+
+The website, [greenant.app](https://greenant.app), has [its own repository](https://github.com/Straategem/greenant-website).
 
 ## Contributing
 

@@ -81,6 +81,22 @@ var s = With("""{"WattLimits":[9999,-5,1],"BatteryBrightness":500,"Selected":42,
 Is("bad watt list replaced", s.WattLimits.Length, 4); Is("brightness limited", s.BatteryBrightness, 100); Is("bad mode dropped", Enum.IsDefined(s.Selected!.Value), true); Is("bad colours dropped", s.Lights.Count, 1); Is("light brightness limited", s.Lights["ok"].Brightness, 100); Is("bad saved lights dropped", s.GameLights!.Count, 0); Is("bad refresh dropped", s.GameRefresh, 0); Is("games never null", s.Games.Count, 0);
 var e = With("""{"Selected":1}"""); e.S.Games.Add(new("Test game", "testgame", Mode.Quiet, "Red", true)); e.S.GameLights = new() { ["k"] = new(new("#010203", 10), new("#040506", 20)) }; e.Save();
 var back = new Engine().S; Is("games survive a restart", back.Games[0], e.S.Games[0]); Is("saved lights survive a restart", back.GameLights!["k"], e.S.GameLights["k"]);
+
+// Lights that follow
+Is("following nothing keeps your colour", LightFollower.Colour(LightFollow.Off, Mode.Quiet, 50, 60), null); Is("performance is purple", LightFollower.Colour(LightFollow.Mode, Mode.Performance, 50, 60), "#A000FF");
+Is("empty battery is red", LightFollower.Colour(LightFollow.Battery, Mode.Quiet, 0, 0), "#FF0000"); Is("full battery is green", LightFollower.Colour(LightFollow.Battery, Mode.Quiet, 100, 0), "#00FF00"); Is("half is yellow", LightFollower.Colour(LightFollow.Battery, Mode.Quiet, 50, 0), "#FFFF00"); Is("no battery", LightFollower.Colour(LightFollow.Battery, Mode.Quiet, 255, 0), null);
+Is("hot is red", LightFollower.Colour(LightFollow.Temperature, Mode.Quiet, 0, 99), "#FF0000"); Is("cool is blue", LightFollower.Colour(LightFollow.Temperature, Mode.Quiet, 0, 40)![5..], "FF"); Is("unknown temperature", LightFollower.Colour(LightFollow.Temperature, Mode.Quiet, 0, 0), null);
+bool hex = true; for (int i = 0; i < 130; i++) foreach (var f in Enum.GetValues<LightFollow>()) if (LightFollower.Colour(f, Mode.Saver, i, i) is { } c) hex &= System.Text.RegularExpressions.Regex.IsMatch(c, "^#[0-9A-F]{6}$"); Is("every colour is valid", hex, true);
+
+// Backups
+var from = With("""{"Selected":3,"Theme":"Light","WattLimits":[30,40,0,0],"Follow":2,"SaverActive":true,"SavedPlan":"11111111-2222-3333-4444-555555555555","SavedRefresh":240,"SavedBrightness":70,"GameRefresh":165}""");
+from.S.Games.Add(new("G", "gexe")); from.S.Lights["k"] = new("#040506", 20); from.S.GameLights = new() { ["k"] = new(new("#010203", 10), new("#040506", 20)) };
+var bak = Path.Combine(dir, "backup.json"); File.WriteAllText(bak, Backup.Write(from.S)); var got = Backup.Read(bak)!;
+Is("backup keeps your mode", got.Selected, Mode.Performance); Is("and limits", got.WattLimits[1], 40); Is("and games", got.Games.Count, 1); Is("and what lights follow", got.Follow, LightFollow.Battery);
+Is("a game's colours aren't saved as yours", got.Lights["k"].Colour, "#010203"); Is("undo details are left out", (got.SaverActive, got.SavedRefresh, got.SavedBrightness, got.GameRefresh, got.GameLights == null), (false, 0, -1, 0, true)); Is("writing doesn't change your settings", (from.S.SaverActive, from.S.Lights["k"].Colour), (true, "#040506"));
+var here = With("""{"SaverActive":true,"SavedRefresh":240,"SavedPlan":"11111111-2222-3333-4444-555555555555"}""").S; Backup.Take(got, here); Is("restoring keeps this PC's way back", (here.SaverActive, here.SavedRefresh, here.SavedPlan[..4], here.Theme), (true, 240, "1111", "Light"));
+foreach (var (what, text) in new[] { ("empty", ""), ("not JSON", "hello"), ("another app's file", "{\"a\":1}"), ("raw settings", File.ReadAllText(file)), ("no settings", "{\"GreenAnt\":1}"), ("a newer kind", "{\"GreenAnt\":2,\"Settings\":{}}"), ("huge", new string(' ', 1_000_001)) }) { File.WriteAllText(bak, text); Is($"refuses a backup that is {what}", Backup.Read(bak), null); }
+File.WriteAllText(bak, """{"GreenAnt":1,"Settings":{"WattLimits":null,"Follow":77,"Games":null,"Lights":null,"BackgroundApps":null}}"""); Is("a damaged backup is made safe", (Backup.Read(bak)!.WattLimits.Length, Backup.Read(bak)!.Follow), (4, LightFollow.Off));
 Directory.Delete(dir, true);
 
 Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
