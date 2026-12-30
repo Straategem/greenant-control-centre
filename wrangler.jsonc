@@ -1,0 +1,11 @@
+{
+  // The website only: plain files, with no server code and no analytics. Publish it with: npx wrangler deploy
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "greenant",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "send_metrics": false,
+  "assets": { "directory": "./website", "not_found_handling": "404-page" }
+}
