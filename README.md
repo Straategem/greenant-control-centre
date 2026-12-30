@@ -86,7 +86,7 @@ GreenAnt is free. If it helps you, you can [donate on Ko-fi](https://ko-fi.com/s
 
 See [BACKLOG.md](BACKLOG.md) for finished work, plans and known problems.
 
-The website, [greenant.app](https://greenant.app), has [its own repository](https://github.com/Straategem/greenant-website).
+Found a mistake on the website, [greenant.app](https://greenant.app)? Please open an issue here.
 
 ## Contributing
 
