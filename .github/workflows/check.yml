@@ -16,7 +16,7 @@ jobs:
       - run: ./check-privacy.ps1
         shell: pwsh
   core:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } } # the Rust version covers macOS
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -33,4 +33,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
       - run: cargo test --workspace --locked
+      # Opens the real window with a pretend computer, and keeps the pictures.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+      - run: |
+          for p in 0 1 4 7; do ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1280x900x24"' || '' }} cargo run --locked -p greenant -- --demo --page $p --screenshot page$p.png; done
+          test -s page0.png && test -s page4.png
+        shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: 1 }
+        continue-on-error: ${{ runner.os == 'Windows' }} # GitHub's Windows machines have no graphics driver
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: "pictures-${{ runner.os }}", path: rust/page*.png, if-no-files-found: ignore }
       - run: cargo run --locked -p greenant-hw --example look

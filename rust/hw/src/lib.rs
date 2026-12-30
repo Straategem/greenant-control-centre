@@ -2,6 +2,7 @@
 use greenant_core::{battery::Health, pc::{Offer, Pc}};
 
 pub mod button;
+pub mod keys;
 pub mod lights;
 pub mod linux;
 pub mod mac;
@@ -11,6 +12,7 @@ pub mod programs;
 pub mod run;
 pub mod sensors;
 pub mod service;
+pub mod single;
 #[cfg(windows)]
 pub mod windows;
 
@@ -55,3 +57,28 @@ pub fn drives() -> Vec<Drive> { sys::drives() }
 pub fn startup_apps() -> Vec<Startup> { let mut v = sys::startup_apps(); v.sort_by_key(|s| (!s.on, s.label.to_lowercase())); v }
 pub fn set_startup(app: &Startup, on: bool) -> bool { app.mine && sys::set_startup(app, on) }
 pub fn can() -> Can { sys::can() }
+
+/// A program using the NVIDIA chip, so it can't sleep.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OnNvidia { pub name: String, pub percent: f64, pub memory_mb: f64 }
+/// Only Windows can say which programs these are without waking the chip.
+#[derive(Default)] pub struct KeepingAwake { #[cfg(windows)] apps: windows::NvidiaApps }
+impl KeepingAwake { pub fn read(&mut self) -> Vec<OnNvidia> { #[cfg(windows)] { self.apps.read().into_iter().map(|a| OnNvidia { name: a.name, percent: a.percent, memory_mb: a.memory_mb }).collect() } #[cfg(not(windows))] { vec![] } } }
+
+/// Asks the system to open one of GreenAnt's own fixed pages in your browser or settings. Only ever called when you click.
+pub fn open_page(page: &'static str) -> bool {
+    #[cfg(windows)] { windows::open(page) }
+    #[cfg(target_os = "macos")] { run::run("/usr/bin/open", &[page]).is_some() }
+    #[cfg(target_os = "linux")] { run::run("/usr/bin/xdg-open", &[page]).is_some() }
+}
+/// Shows a system notification where the system has a simple way to. The window always shows it too.
+pub fn notify(text: &str) {
+    #[cfg(windows)] { windows::notify(text); }
+    #[cfg(target_os = "macos")] { run::run("/usr/bin/osascript", &["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"GreenAnt\"", "-e", "end run", text]); }
+    #[cfg(target_os = "linux")] { run::run("/usr/bin/notify-send", &["--app-name=GreenAnt", "--", "GreenAnt", text]); }
+}
+
+/// Things to check before a graphics change. `low_driver`: Some(true) is a full driver, Some(false) a basic one. Reads only.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Switch { pub other_systems: Vec<String>, pub low_driver: Option<bool> }
+pub fn switch_check() -> Switch { #[cfg(windows)] { windows::switch_check() } #[cfg(not(windows))] { Switch::default() } }

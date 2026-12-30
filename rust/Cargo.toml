@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "hw"]
+members = ["core", "hw", "app", "no-browser"]
 
 [workspace.package]
 version = "0.3.0-beta"
@@ -10,6 +10,9 @@ repository = "https://github.com/Straategem/greenant-control-centre"
 
 [workspace.lints.rust]
 warnings = "deny"
+
+[patch.crates-io]
+webbrowser = { path = "no-browser" }
 
 [profile.release]
 lto = "thin"

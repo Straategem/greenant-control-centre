@@ -131,4 +131,13 @@ pub fn load(file: &Path) -> Loaded {
         Err(_) => Loaded::Unreadable(Default::default()),
     }
 }
+impl Settings {
+    /// Changes the lights to a saved profile while a game runs, remembering your own colours. Ends any earlier game's lights first.
+    pub fn start_game_lights(&mut self, profile: &str) {
+        self.end_game_lights(); let Some(p) = self.light_profiles.get(profile).cloned() else { return };
+        let mut kept = BTreeMap::new(); for (id, during) in p { let before = self.lights.get(&id).cloned().unwrap_or_else(|| during.clone()); self.lights.insert(id.clone(), during.clone()); kept.insert(id, GameLight { before, during }); } self.game_lights = Some(kept);
+    }
+    /// Puts your colours back, except on any light you changed during the game.
+    pub fn end_game_lights(&mut self) { for (id, l) in self.game_lights.take().into_iter().flatten() { if self.lights.get(&id) == Some(&l.during) { self.lights.insert(id, l.before); } } }
+}
 impl Settings { pub fn save(&self, file: &Path) -> io::Result<()> { write_safely(file, serde_json::to_string_pretty(self).expect("settings always serialise").as_bytes()) } }

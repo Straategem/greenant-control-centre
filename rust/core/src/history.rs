@@ -5,6 +5,11 @@ pub const HEADER: &str = "time,percent,watts,remaining_wh,mode,intel_present,nvi
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row { pub setup: String, pub minutes: usize, pub watts: f64, pub hours_full: f64 }
 
+/// One line of the file. The time is UTC.
+pub fn line(unix_seconds: u64, percent: i32, watts: f64, remaining_wh: f64, mode: &str, low_power_chip: bool, nvidia_asleep: bool) -> String {
+    let (d, t) = (crate::pc::Date::from_days((unix_seconds / 86_400) as i64), unix_seconds % 86_400); let yes = |b| if b { "True" } else { "False" };
+    format!("{}-{:02}-{:02} {:02}:{:02}:{:02}Z,{percent},{watts:.1},{remaining_wh:.1},{mode},{},{}\n", d.year, d.month, d.day, t / 3600, t / 60 % 60, t % 60, yes(low_power_chip), yes(nvidia_asleep))
+}
 /// Average power use for each kind of set-up, lowest first.
 pub fn report(text: &str, full_wh: f64) -> Vec<Row> {
     if full_wh <= 0.0 { return vec![]; }

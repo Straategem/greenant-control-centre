@@ -1,0 +1,8 @@
+# Stands in for the "webbrowser" part that the window library pulls in. GreenAnt opens only its own fixed pages, through hw::open_page.
+[package]
+name = "webbrowser"
+version = "1.2.9"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false

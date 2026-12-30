@@ -206,3 +206,35 @@ fn description(file: &str) -> Option<String> { unsafe {
     let get = |k: &str, p: &mut *const c_void, len: &mut u32| VerQueryValueW(b.as_ptr().cast(), wide(k).as_ptr(), p, len) != 0 && *len > 0; if !get("\\VarFileInfo\\Translation", &mut p, &mut len) || len < 4 { return None; } let (l, c) = (*p.cast::<u16>(), *p.cast::<u16>().add(1));
     if !get(&format!("\\StringFileInfo\\{l:04x}{c:04x}\\FileDescription"), &mut p, &mut len) { return None; } let (start, end) = (b.as_ptr() as usize, b.as_ptr() as usize + b.len() * 4); if (p as usize) < start || (p as usize).checked_add(len as usize * 2).is_none_or(|e| e > end) { return None; } // never trust a length from the file itself
     let s = text(std::slice::from_raw_parts(p.cast::<u16>(), len as usize)).trim().to_string(); (1..=60).contains(&s.chars().count()).then_some(s) } }
+
+#[link(name = "shell32", kind = "raw-dylib")] unsafe extern "system" { fn ShellExecuteW(w: *mut c_void, verb: *const u16, file: *const u16, args: *const u16, dir: *const u16, show: i32) -> isize; }
+pub fn open(page: &'static str) -> bool { (page.starts_with("https://") || page.starts_with("ms-settings:")) && unsafe { ShellExecuteW(null_mut(), wide("open").as_ptr(), wide(page).as_ptr(), null(), null(), 1) } > 32 }
+
+// ---- before a graphics change ----
+#[link(name = "kernel32", kind = "raw-dylib")] unsafe extern "system" { fn GetVolumeInformationW(root: *const u16, name: *mut u16, len: u32, serial: *mut u32, max: *mut u32, flags: *mut u32, fs: *mut u16, fs_len: u32) -> i32; }
+/// Other Windows installs, by drive, and whether Windows has a full driver for the Intel chip. It remembers the last one even while the chip is off.
+pub fn switch_check() -> crate::Switch {
+    let mine = system().chars().next().unwrap_or('C');
+    let other_systems = ('A'..='Z').filter(|c| *c != mine).filter_map(|c| { let root = format!("{c}:\\"); if !is_local(&root) || !Path::new(&root).join("Windows\\System32\\winload.efi").is_file() { return None; }
+        let mut b = [0u16; 64]; let ok = unsafe { GetVolumeInformationW(wide(&root).as_ptr(), b.as_mut_ptr(), 64, null_mut(), null_mut(), null_mut(), null_mut(), 0) } != 0; let label = text(&b); Some(if ok && !label.is_empty() { format!("{label} ({c}:)") } else { format!("{c}:") }) }).collect();
+    let mut low_driver = None;
+    if let Ok(pci) = LOCAL_MACHINE.open("SYSTEM\\CurrentControlSet\\Enum\\PCI") { for chip in pci.keys().into_iter().flatten().filter(|k| k.to_uppercase().starts_with("VEN_8086")) { let Ok(chip) = pci.open(&chip) else { continue };
+        for i in chip.keys().into_iter().flatten() { let Ok(k) = chip.open(&i) else { continue }; if !k.get_string("ClassGUID").is_ok_and(|c| c.eq_ignore_ascii_case(DISPLAY_CLASS)) { continue; }
+            let full = k.get_string("Service").is_ok_and(|s| !s.is_empty() && !s.eq_ignore_ascii_case("BasicDisplay")); low_driver = Some(full || low_driver == Some(true)); } } }
+    crate::Switch { other_systems, low_driver }
+}
+
+// ---- notifications ----
+#[repr(C)] struct NotifyIcon { size: u32, window: *mut c_void, id: u32, flags: u32, message: u32, icon: *mut c_void, tip: [u16; 128], state: u32, mask: u32, info: [u16; 256], version: u32, title: [u16; 64], info_flags: u32, guid: GUID, big: *mut c_void }
+#[link(name = "shell32", kind = "raw-dylib")] unsafe extern "system" { fn Shell_NotifyIconW(what: u32, d: *mut NotifyIcon) -> i32; }
+#[link(name = "user32", kind = "raw-dylib")] unsafe extern "system" { fn CreateWindowExW(ex: u32, class: *const u16, name: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: *mut c_void, menu: *mut c_void, inst: *mut c_void, p: *mut c_void) -> *mut c_void; fn DestroyWindow(w: *mut c_void) -> i32; fn LoadIconW(inst: *mut c_void, name: usize) -> *mut c_void; }
+#[link(name = "kernel32", kind = "raw-dylib")] unsafe extern "system" { fn GetModuleHandleW(name: *const u16) -> *mut c_void; }
+/// Shows a Windows notification for a few seconds. Call it on a thread of its own.
+pub fn notify(text: &str) -> bool {
+    unsafe {
+        let w = CreateWindowExW(0, wide("STATIC").as_ptr(), null(), 0, 0, 0, 0, 0, -3isize as *mut c_void, null_mut(), null_mut(), null_mut()); if w.is_null() { return false; } // a window only for messages, never seen
+        let mut d: NotifyIcon = zeroed(); d.size = size_of::<NotifyIcon>() as u32; d.window = w; d.id = 1; d.flags = 2 | 4 | 0x10; let own = LoadIconW(GetModuleHandleW(null()), 1); d.icon = if own.is_null() { LoadIconW(null_mut(), 32516) } else { own };
+        let put = |to: &mut [u16], s: &str| { let n = to.len() - 1; for (a, b) in to[..n].iter_mut().zip(s.encode_utf16()) { *a = b; } }; put(&mut d.tip, "GreenAnt"); put(&mut d.title, "GreenAnt"); put(&mut d.info, text);
+        let ok = Shell_NotifyIconW(0, &mut d) != 0; if ok { std::thread::sleep(std::time::Duration::from_secs(8)); Shell_NotifyIconW(2, &mut d); } DestroyWindow(w); ok
+    }
+}
