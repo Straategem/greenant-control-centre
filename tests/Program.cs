@@ -63,6 +63,13 @@ bool on1 = true; for (int i = 0; i < 10; i++) on1 &= ErrorLog.Note(new Exception
 Is("healthy drives are quiet", DriveHealth.Warning([new("A", 0), new("B", 5)]), null); Is("a failing drive warns", DriveHealth.Warning([new("A", 0), new("B", 2)])?.Contains("B is failing") ?? false, true);
 Is("app names are tidied", string.Join("|", Settings.CleanApps([" steam.exe\r", "", "Steam", "explorer.exe", "greenant", "a/b", "OneDrive"])), "steam|OneDrive"); Is("no list is fine", Settings.CleanApps(null).Length, 0);
 
+// Usage graphs
+var uh = new UsageHistory(); Usage U(int sec, double? cpu) => new(t.AddSeconds(sec), null, cpu, null, null, null, null, null, null);
+foreach (var (sec, v) in new (int, double?)[] { (0, 10), (2, 20), (4, null), (6, 30), (60, 40), (62, 50) }) uh.Add(U(sec, v));
+Is("lines break at missing readings and gaps", string.Join("|", UsageHistory.Lines(uh.All, u => u.Cpu).Select(l => l.Count)), "2|1|2"); Is("nothing to draw", UsageHistory.Lines(uh.All, u => u.Gpu).Count, 0);
+uh.Add(U(400, 60)); Is("old readings are dropped", uh.All.Count, 1); uh.Add(U(10, 70)); Is("a clock change starts again", uh.All.Count, 1);
+Is("scale stays at its least", UsageHistory.Top(30, 50), 50.0); Is("scale grows", UsageHistory.Top(110, 50), 150.0); Is("scale covers anything", UsageHistory.Top(1500, 50), 1500.0);
+
 // Settings: damaged or hand-edited files must never stop the app
 Is("broken file gives defaults", With("{ not json").S.AutoSaver, true); Is("and keeps a copy", File.Exists(file + ".bad"), true);
 var s = With("""{"WattLimits":[9999,-5,1],"BatteryBrightness":500,"Selected":42,"Games":null,"GameLights":{"x":null,"y":{"Before":{"Colour":"red","Brightness":5},"During":null}},"Lights":{"k":{"Colour":"bad","Brightness":5},"ok":{"Colour":"#112233","Brightness":900}},"GameRefresh":-3,"BackgroundApps":null}""").S;

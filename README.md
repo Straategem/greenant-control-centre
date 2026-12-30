@@ -11,6 +11,7 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 ## What it does
 
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
+- **Usage graphs:** the last five minutes of graphics, processor, memory, drive, temperature and power. They record while the window is open and are never saved.
 - **Four modes:** Battery Saver, Quiet, Balanced and Performance.
 - **Processor watt limits:** set how much power the processor may use in each mode, on tested models with the optional service. Battery Saver starts at 25 W.
 - **Automatic battery saving:** when you unplug, it turns off processor turbo, favours efficient cores, drops the laptop screen to 60 Hz, lowers brightness and slows background apps. Your own settings come back when you plug in, even after a crash.

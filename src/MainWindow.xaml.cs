@@ -64,10 +64,10 @@ public partial class MainWindow : Window
         var btns = new[] { M0, M1, M2, M3 }; _painting = true; for (int i = 0; i < 4; i++) btns[i].IsChecked = (int)_e.Current == i; _painting = false;
         Last.Text = _playing is { } pg ? $"Playing {pg.Name}. {_e.LastAction}" : _e.LastAction;
         ShowLaptopMode(); ShowWatts(); if (act) SyncLaptopMode(); await ShowHealth(act); await ShowCare(b, act);
-        if (act) CheckHeat(s); await CheckDrives(act); if (s == null) return; await RefreshPage();
-        double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); History.Add(s.Cpu, s.Gpu);  
-        foreach (var (bar, val, v) in new[] { (GpuBar, GpuVal, s.Gpu), (CpuBar, CpuVal, s.Cpu), (RamBar, RamVal, ram), (DiskBar, DiskVal, used) }) { bar.Set(v); val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }
-        var cpu = new List<string>(); if (_cpuTemp > 0) cpu.Add($"{_cpuTemp} °C"); if (s.CpuWatts is { } cw) cpu.Add($"{cw:0} W"); CpuNote.Text = $"{string.Join(", ", cpu)}\n{Environment.ProcessorCount} threads".Trim(); RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} GB free\n{s.Disk:0}% busy{DriveNote}"; DiskNote.SetResourceReference(ForegroundProperty, _driveSaid != null ? "Amber" : "Dim");
+        CheckHeat(s); await CheckDrives(act); if (s == null) return; await RefreshPage();
+        double ram = 100 * s.RamUsedGb / s.RamTotalGb, used = 100 * (1 - s.DriveFreeGb / s.DriveTotalGb); ShowGraphs(s, ram);
+        foreach (var (val, v) in new[] { (GpuVal, s.Gpu), (CpuVal, s.Cpu), (RamVal, ram), (DiskVal, s.Disk) }) { val.Text = $"{v:0}%"; val.SetResourceReference(ForegroundProperty, v >= 90 ? "Amber" : "Ink"); }
+        var cpu = new List<string>(); if (_cpuTemp > 0) cpu.Add($"{_cpuTemp} °C"); if (s.CpuWatts is { } cw) cpu.Add($"{cw:0} W"); CpuNote.Text = $"{string.Join(", ", cpu)}\n{Environment.ProcessorCount} threads".Trim(); RamNote.Text = $"{s.RamUsedGb:0.0} of {s.RamTotalGb:0} GB in use"; DiskNote.Text = $"{s.DriveFreeGb:0} of {s.DriveTotalGb:0} GB free{DriveNote}"; DiskNote.SetResourceReference(ForegroundProperty, _driveSaid != null || used >= 90 ? "Amber" : "Dim");
         var bits = new List<string>(); if (s.GpuTemp is { } c) bits.Add($"{c} °C"); if (s.GpuWatts is { } gw) bits.Add($"{gw:0} W");
         GpuNote.Text = string.Join(", ", bits) + (s.VramUsedGb is { } v2 ? $"\n{v2:0.0} of {s.VramTotalGb:0} GB video memory" : g.NvidiaAsleep ? "NVIDIA is asleep" : g.NvidiaPresent ? "Details paused to save power" : "");
         bool nvScreen = p?.Adapter.Contains("NVIDIA") ?? false; GfxTitle.SetResourceReference(ForegroundProperty, g.NvidiaPresent && (!g.IntelPresent || nvScreen) ? "Amber" : "Ink");
@@ -75,7 +75,7 @@ public partial class MainWindow : Window
         (GfxTitle.Text, GfxNote.Text) = (g.IntelPresent, g.NvidiaPresent) switch
         {
             (_, false) => ("Graphics", screen),
-            (false, true) => ("NVIDIA is running everything", "No Intel graphics are active, so the NVIDIA chip can't sleep and battery life suffers. If your laptop has a hybrid graphics setting, turn it on in its BIOS or its maker's app, then restart.\n" + screen),
+            (false, true) => ("NVIDIA is running everything", "It can't sleep, which costs battery life. Your laptop's hybrid graphics mode would let it. Read the checks in the Battery tab first.\n" + screen),
             _ when nvScreen => ("NVIDIA is running the laptop screen", screen),
             _ when g.NvidiaAsleep => ("Intel graphics on, NVIDIA asleep", "The best state for battery life. " + screen),
             _ => ("Intel graphics on, NVIDIA awake", "An app or external monitor is using the NVIDIA chip. " + screen),
