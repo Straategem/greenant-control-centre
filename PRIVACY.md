@@ -6,15 +6,15 @@ GreenAnt collects nothing and sends nothing.
 - **Check Windows Update** on the My PC tab asks the Windows Update built into Windows to look for drivers. Windows then contacts Microsoft, as it does for its own updates. This only happens when you press the button. GreenAnt itself connects to nothing.
 - The scan of your PC stays in memory and is never saved. **Copy report** puts it on your clipboard, with models and driver versions but no serial numbers, user names or network addresses. A device you have named yourself could show that name, so read it before you share it.
 - Buttons for driver pages open the maker's site in your own browser, only when you click them.
-- Your settings are stored in `data\settings.json` beside the app, on your PC only.
-- Battery history is **off** unless you turn it on. It is saved to `data\battery-history.csv`, on your PC only. It holds the time, battery level, power draw, mode and graphics state.
-- For games, GreenAnt compares the names of running programs with your list. The names are not saved or sent anywhere. Only the games you add are kept, in `data\settings.json`.
-- If something goes wrong, the details go in `data\errors.log`, on your PC only. You can read or delete it at any time.
+- Your settings are stored in `settings.json` on your computer only. The folder is `%LOCALAPPDATA%\GreenAnt` on Windows, `~/Library/Application Support/GreenAnt` on a Mac and `~/.config/GreenAnt` on Linux, or a `data` folder beside the app if there is one.
+- Battery history is **off** unless you turn it on. It is saved to `battery-history.csv` in the same folder. It holds the time, battery level, power draw, mode and graphics state.
+- For games, GreenAnt compares the names of running programs with your list. The names are not saved or sent anywhere. Only the games you add are kept, in your settings.
+- If something goes wrong, the details go in `errors.log` in the same folder. You can read or delete it at any time.
 - The Donate button opens the project's Ko-fi page in your own browser, only when you click it. GreenAnt sends nothing, and Ko-fi's own privacy policy applies there.
 - Battery health is read from the battery when needed. Only the last warning level is saved, in your settings.
-- A settings backup is a file you save yourself, where you choose. It lists your games and light devices, so look through it before you share it.
+- A settings backup is a file saved in your home folder when you press the button. It lists your games and light devices, so look through it before you share it.
 - Colours you choose for Windows Dynamic Lighting devices are also saved in Windows' own lighting settings.
 - The optional fan service stores your fan curve and the laptop's original curve in its own folder under Program Files. It has no network code.
 - Uninstalling leaves that folder for you to delete.
 
-Building from source uses Microsoft's .NET tools, which download a few Microsoft libraries from NuGet and have their own telemetry setting. `install.ps1` turns that telemetry off for its own build.
+GitHub can see that a download happened, as with any website. Building from source uses Rust's tools, which download the open source parts listed in `rust/Cargo.lock`. The optional service is built with Microsoft's .NET tools, and its installer turns their telemetry off.

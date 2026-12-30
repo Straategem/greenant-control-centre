@@ -7,7 +7,8 @@
 - Built-in lights are changed for the session only. Nothing is saved to the light controller's memory.
 - Loads its system libraries only from the Windows system folder.
 - Changes only its own power plan, and records your settings before switching so it can put them back.
-- The current app uses only Microsoft's own libraries outside .NET itself. The Rust version being built uses a small set of open source parts. Every change is checked to confirm none of them is a known networking library.
+- The app is written in Rust with open source parts for its window and tray icon. Every change is checked to confirm none of them is a known networking library, and the parts are checked against the public list of known security problems. On Linux, three small parts used for screen readers are no longer maintained; they have no known security holes.
+- GitHub builds the downloads from the public code, with a signed record of where each file came from.
 - Never opens a file on another computer when it lists your startup programs.
 - Restoring a backup can't turn on battery history.
 

@@ -35,7 +35,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
     b.view.autostart = hw::autostart::is_on(); let mut button = Button::find(); b.view.button = button.as_ref().map(|b| b.name().unwrap_or("Custom"));
     let ask = asker(link.tx.clone()); let paint = painter(link.tx.clone()); _ = paint.send(Paint::Find); let ts = |f: fn() -> Msg| { let tx = link.tx.clone(); thread::spawn(move || _ = tx.send(f())); };
     ts(|| Msg::Health(hw::battery_health())); ts(|| Msg::Drives(hw::drives())); if !b.engine.settings.welcomed { b.act(Do::Scan(false)); b.engine.settings.welcomed = true; }
-    let log = dir.join("battery.csv"); _ = history::trim(&log, 4_000_000);
+    let log = dir.join("battery-history.csv"); _ = history::trim(&log, 4_000_000);
     let start = Instant::now(); let (mut sensors, mut programs, mut awake) = (Sensors::default(), Programs::default(), KeepingAwake::default());
     let (mut shown, mut next, mut n, mut page, mut r) = (true, Instant::now(), 0u64, None, Reading::default()); let mut light_look = Instant::now();
     loop {

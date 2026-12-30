@@ -4,19 +4,19 @@
 
 A free, open-source control centre for gaming laptops and PCs. Full speed when you're plugged in, and far less power use when you're not.
 
-The app is for Windows 11. On macOS and Linux there is a command line scan so far, and a window is planned.
+It runs on Windows, macOS and Linux, and is written in Rust. What it can change depends on what each system allows: see the table below.
 
 **Website: [greenant.app](https://greenant.app)**
 
 GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so it collects and shares nothing about you or your PC.
 
-> **Beta (0.2.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
+> **Beta (0.3.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 
 - **My PC:** looks over your computer the first time you open it. It lists your main devices and lights, points out faults and old graphics drivers, and shows newer drivers that Windows Update has for your hardware. You choose what to install.
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
-- **Usage graphs:** the last five minutes of graphics, processor, memory, drive, temperature and power. They record while the window is open or one of your games is running, and are never saved.
+- **Usage graphs:** the last three minutes of graphics, processor, memory, drive, temperature and power. They are never saved.
 - **Four modes:** Battery Saver, Quiet, Balanced and Performance.
 - **Processor watt limits:** set how much power the processor may use in each mode, on tested models with the optional service. Battery Saver starts at 25 W.
 - **Automatic battery saving:** when you unplug, it turns off processor turbo, favours efficient cores, drops the laptop screen to 60 Hz, lowers brightness and slows background apps. Your own settings come back when you plug in, even after a crash.
@@ -48,33 +48,46 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 - **Swap graphics chips instantly.** On most laptops that is a firmware setting that needs a restart. With hybrid graphics turned on, Windows can let the NVIDIA chip sleep by itself.
 - **Temperature and power for AMD or Intel graphics.** Usage still works.
 
+## What works where
+
+| | Windows 11 | Linux | macOS |
+|---|---|---|---|
+| Scan, driver advice, live graphs, battery health | Yes | Yes | Yes, with fewer readings |
+| Battery Saver, modes | Yes | Yes, with power-profiles-daemon | Dims the screen on battery. macOS manages the rest itself |
+| Slow down background apps | Yes | No | Yes |
+| RGB lights | Dynamic Lighting and built-in ITE lights | Lights the kernel has drivers for | No |
+| Fans, watt and charge limits | Tested models, with the optional service | No | No |
+| Tray icon | Yes | No, closing the window quits | Yes |
+
+The Linux and Mac versions are tested on GitHub's machines, not yet on real gaming computers.
+
 ## Install
 
-You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download). There are no ready-made downloads yet, so you build it from the source you can read here.
+**[Download it from Releases](https://github.com/Straategem/greenant-control-centre/releases)**. It never asks for admin rights. The downloads aren't signed yet, so your system will warn you the first time.
 
-```powershell
+- **Windows 11:** unzip `GreenAnt-windows.zip` somewhere it can stay, such as your user folder, and open `GreenAnt.exe`. If Windows warns you, choose **More info**, then **Run anyway**. If Smart App Control blocks it, build it yourself instead of turning that off.
+- **macOS 11 or later:** unzip `GreenAnt-mac.zip`, move GreenAnt to Applications and open it. Then go to System Settings, **Privacy & Security**, and choose **Open Anyway**.
+- **Linux:** unpack `GreenAnt-linux.tar.gz` and run `./install.sh`. It installs for you only. `./install.sh --remove` takes it off again.
+
+To start it when you sign in, tick the box on the **Startup** page. To remove it, untick that box, choose **Quit GreenAnt** from the tray icon, and delete the program.
+
+**Check a download.** GitHub builds every file from this public code. With [GitHub's command line tool](https://cli.github.com), `gh attestation verify GreenAnt-windows.zip --repo Straategem/greenant-control-centre` proves where it came from.
+
+**Build it yourself** with [Rust](https://rustup.rs) 1.94 or later:
+
+```
 git clone https://github.com/Straategem/greenant-control-centre
-cd greenant-control-centre
-.\install.ps1
+cd greenant-control-centre/rust
+cargo build --release -p greenant
 ```
 
-It installs to `GreenAnt` in your user folder and starts with Windows. The app never asks for admin rights. To remove it, choose **Exit and restore normal settings** from its tray icon, then run `uninstall.ps1` from that folder.
+In Battery Saver on battery, Windows turns the screen off after 3 minutes and sleeps after 10.
 
-In Battery Saver on battery, the screen turns off after 3 minutes and the laptop sleeps after 10.
-
-## macOS and Linux
-
-The part that scans a computer runs on all three systems, and GitHub tests it on each one. With the .NET 10 SDK:
-
-```
-dotnet run --project cli -c Release -- scan
-```
-
-It changes nothing. Modes, lighting, fans and the window are Windows only for now.
+**Coming from 0.2?** That was a separate Windows app, still here in `src` and installed with `install.ps1`. The two never run at the same time.
 
 ## Fan, laptop mode, watt limit and charge control (optional)
 
-These need admin approval, so they are in a separate, small Windows service that you choose to add:
+These need admin approval, so they are in a separate, small Windows service that you choose to add. It needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) to build. From a copy of this code:
 
 ```powershell
 .\install-fan-control.ps1
@@ -105,7 +118,7 @@ Found a mistake on the website, [greenant.app](https://greenant.app)? Please ope
 
 ## Contributing
 
-Run the checks before you send a change: `dotnet run --project tests -c Release`, `dotnet run --project tests-core -c Release` and `.\check-privacy.ps1`.
+Run the checks before you send a change: `cargo test --workspace` in the `rust` folder, and `./check-privacy.ps1`.
 
 Support for more laptops is the most useful thing you can add. Please open an issue with what works, and paste in the report from **My PC**, **Copy report**. It lists models and driver versions, not serial numbers or names. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
 

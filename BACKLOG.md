@@ -3,15 +3,14 @@
 What's done, what's next and what's stuck. Tested on one laptop so far: an AfterShock Rift 16X.
 
 ## Next
-- A window for macOS and Linux. The scan already runs there; modes, sensors and lighting need their own code for each system.
-- Moving more of the Windows app into the shared core.
-- Lights on Linux, using the ones the kernel already offers.
+- Moving the optional service to Rust, so nothing needs the .NET SDK.
+- A tray icon on Linux.
 - SSD wear and temperature. Windows only gives these to admins, so it would need the optional service.
-- Ready-made downloads, so nobody needs the .NET SDK. They should be signed first.
+- Signed downloads. Signing certificates for Windows and macOS cost money every year.
 
 ## Needs a real check
 - The app on a desktop PC, and on laptops with AMD graphics. The wording and rules are tested, but not on real hardware.
-- The scan on a real Mac and a real Linux gaming PC. GitHub's test machines are virtual.
+- The app on a real Mac and a real Linux gaming PC. GitHub's test machines are virtual.
 - The laptop service connecting by itself after a real restart (it used to give up if the fan controller was slow to start).
 - Graphs that keep recording while a real game runs.
 - Heat warnings on a laptop that is really overheating.
@@ -26,6 +25,12 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - **Windows key lock while playing.** GreenAnt would have to watch every key you press, which breaks its privacy promise and may upset anti-cheat software. Many gaming keyboards have their own switch for it.
 - **In-game overlay.** Anti-cheat software can object to overlays, so it needs a design that never touches the game.
 - **Graphics card power limits.** On laptops NVIDIA usually locks these.
+
+## Done in 0.3.0-beta
+- Rebuilt in Rust, with one app for Windows, macOS and Linux.
+- Ready-made downloads, built by GitHub from the public code.
+- Start at sign-in, a tray menu for changing mode, and recovery after a crash.
+- Lights on Linux, using the ones the kernel already offers.
 
 ## Done in 0.2.0-beta
 - My PC: a first look over any computer, with driver advice and a list of devices that may have lights.
