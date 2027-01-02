@@ -3,6 +3,7 @@
 What's done, what's next and what's stuck. Tested on one laptop so far: an AfterShock Rift 16X.
 
 ## Next
+The first five tasks, with details, are in [HANDOFF.md](HANDOFF.md). Also:
 - Moving the optional service to Rust, so nothing needs the .NET SDK.
 - A tray icon on Linux.
 - SSD wear and temperature. Windows only gives these to admins, so it would need the optional service.

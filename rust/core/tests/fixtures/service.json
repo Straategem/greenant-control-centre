@@ -1,0 +1,14 @@
+{
+  "requests": [
+    { "Cmd": "status", "Enabled": false, "Cpu": null, "Gpu": null, "Mode": -1, "Watts": 0 },
+    { "Cmd": "mode", "Enabled": false, "Cpu": null, "Gpu": null, "Mode": 2, "Watts": 90 },
+    { "Cmd": "care", "Enabled": false, "Cpu": null, "Gpu": null, "Mode": 1, "Watts": 0 },
+    { "Cmd": "set", "Enabled": true, "Cpu": [0, 30, 30, 35, 40, 50, 60, 70, 80, 90, 100], "Gpu": [0, 30, 30, 35, 40, 50, 60, 70, 80, 90, 100], "Mode": -1, "Watts": 0 }
+  ],
+  "status": {
+    "Supported": true, "Message": "Ready", "Enabled": true, "Applied": true, "CpuTemp": 61, "GpuTemp": 50,
+    "Fan1Rpm": 2100, "Fan2Rpm": 1900, "Fan1Pct": 35, "Fan2Pct": 30,
+    "Cpu": [0, 30, 30, 35, 40, 50, 60, 70, 80, 90, 100], "Gpu": [0, 30, 30, 35, 40, 50, 60, 70, 80, 90, 100],
+    "LaptopMode": 2, "ChargeCare": 1, "Watts": 90
+  }
+}

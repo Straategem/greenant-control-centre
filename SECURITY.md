@@ -29,7 +29,7 @@
 
 - It's off until you agree to full control and then turn it on. Withdrawing either one stops it at once.
 - Your AI app starts GreenAnt with `--agent` and talks to it directly. There is no open port and no network connection, and it can't use the updater.
-- It has eight fixed requests and no way to run commands, open files or install anything. Values are checked, watt limits can't go above the laptop's own, and only GreenAnt's ready-made fan curves can be chosen.
+- It has eight fixed requests and no way to run commands, open files or install anything. Every request is checked against the rules published for it, unknown options are refused, watt limits can't go above the laptop's own, and only GreenAnt's ready-made fan curves can be chosen.
 - What it did is listed on the Optimise page, and one click puts everything back.
 - Any program you run as yourself could make the same requests while the connection is on, just as it could already edit your settings file. The same limits apply to it.
 

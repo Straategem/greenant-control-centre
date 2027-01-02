@@ -4,6 +4,14 @@ concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true } # on
 permissions: { contents: read }
 env: { DOTNET_CLI_TELEMETRY_OPTOUT: 1 }
 jobs:
+  # The quick half of verify.mjs, including the check for known security problems. The other jobs cover the rest on each system.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: node verify.mjs --quick
   check:
     runs-on: windows-latest
     steps:
@@ -33,6 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
+      - run: cargo clippy --workspace --all-targets --locked # each system compiles different code, so each is checked
       - run: cargo test --workspace --locked
       # Opens the real window with a pretend computer, and keeps the pictures.
       - if: runner.os == 'Linux'

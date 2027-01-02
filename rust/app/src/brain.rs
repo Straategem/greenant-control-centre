@@ -1,5 +1,5 @@
 //! Turns readings and your clicks into jobs. It touches no hardware itself, so all of it can be tested.
-use crate::{agent::{Answer, Request}, optimise::{self, Goal, Reach, Step}, updates::{self, Ask, Updates}};
+use crate::{agent::{self, Answer, Request}, optimise::{self, Goal, Reach, Step}, updates::{self, Ask, Updates}};
 use greenant_core::{battery::{Health, Wear}, engine::{Engine, Machine}, fans::{CPU_FLOOR, Curve, DEFAULT, FanRequest, FanStatus, GPU_FLOOR, MAX_WATTS, effective_watts, make_safe}, follow::{self, Follow, Rgb}, games, heat::HeatWatch, history, mode::Mode, pc::{Offer, Pc}, settings::{Before, LightChoice, Settings}};
 use greenant_hw::{OnNvidia, Battery, Can, Drive, Graphics, Startup, Switch, lights::Light, programs::Busy, sensors::Sample};
 use serde_json::{Value, json};
@@ -98,7 +98,7 @@ impl<M: Machine> Brain<M> {
     /// What an AI agent asked for. It can only do what's listed here, and only once the person has allowed it.
     pub fn agent(&mut self, r: Request) -> Answer {
         if !self.s().agent || !self.s().full_control { return Err("The person hasn't allowed an AI agent. They can turn it on in GreenAnt, on the Optimise page.".into()); }
-        let a = self.agent_does(&r); let said = match (&a, r.tool.as_str()) { (Ok(_), "greenant_status") => "Read this computer's status".into(), (Ok(v), _) => v.as_str().unwrap_or("Made a change").to_string(), (Err(e), _) => format!("Refused: {e}") };
+        let a = agent::fits(&r).and_then(|()| self.agent_does(&r)); let said = match (&a, r.tool.as_str()) { (Ok(_), "greenant_status") => "Read this computer's status".into(), (Ok(v), _) => v.as_str().unwrap_or("Made a change").to_string(), (Err(e), _) => format!("Refused: {e}") };
         if a.is_ok() && r.tool != "greenant_status" { self.engine.last_action = format!("AI agent: {said}"); } self.view.agent_log.insert(0, said); self.view.agent_log.truncate(20); self.paint(); self.sync(); self.show(); a
     }
     fn agent_does(&mut self, r: &Request) -> Answer {

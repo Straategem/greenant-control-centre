@@ -10,7 +10,7 @@ It runs on Windows, macOS and Linux, and is written in Rust. What it can change 
 
 GreenAnt has no accounts, no adverts and no telemetry. It collects and shares nothing about you or your PC. It stays offline unless you let it check for updates.
 
-> **Beta (0.4.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
+> **Beta (0.4.1-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 
@@ -133,7 +133,18 @@ Found a mistake on the website, [greenant.app](https://greenant.app)? Please ope
 
 ## Contributing
 
-Run the checks before you send a change: `cargo test --workspace` in the `rust` folder, and `./check-privacy.ps1`.
+Run every check with one command before you send a change. It needs Rust and Node, and tells you what it had to skip:
+
+```
+node verify.mjs
+```
+
+| Read this | For |
+|---|---|
+| [HANDOFF.md](HANDOFF.md) | Where things stand, how to set up, and what to do next |
+| [AGENTS.md](AGENTS.md) | Rules for people and AI coding tools |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together |
+| [DECISIONS.md](DECISIONS.md) | Why things are the way they are |
 
 Support for more laptops is the most useful thing you can add. Please open an issue with what works, and paste in the report from **My PC**, **Copy report**. It lists models and driver versions, not serial numbers or names. To add a fan model, test its table layout and restore on real hardware first. Pull requests must not add network access, admin rights to the app, or code taken from a manufacturer's software.
 

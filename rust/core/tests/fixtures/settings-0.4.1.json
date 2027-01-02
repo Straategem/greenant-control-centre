@@ -1,0 +1,12 @@
+{
+  "Selected": 3, "Theme": "Dark", "AutoSaver": true, "FollowButton": true, "LowerRefresh": true, "CalmBackgroundApps": false,
+  "KeepBatteryHistory": true, "WattLimits": [25, 30, 60, 120], "CareAfterFullCharge": 1, "ChargeReminder": false, "HealthWarned": 1,
+  "BatteryBrightness": 55,
+  "Lights": { "keys": { "Colour": "#34D17B", "Brightness": 80 }, "bar": { "Colour": "#3A7BFF", "Brightness": 40 } },
+  "LightProfiles": { "Evening": { "keys": { "Colour": "#B14CFF", "Brightness": 30 } } },
+  "Welcomed": true, "AcceptedRisk": true, "AskedControl": true, "FullControl": true, "Agent": true,
+  "ModeKeys": true, "HeatAlerts": false,
+  "UpdateHours": 168, "UpdateDownload": true, "UpdateChecked": 1798860000, "UpdateTried": 1798860000, "UpdateLater": 0, "UpdateSeen": "0.4.1-beta", "UpdateTold": "0.4.1-beta",
+  "BackgroundApps": ["ExampleLauncher"],
+  "SaverActive": true, "SavedPlan": "381b4222-f694-41f0-9685-ff5bb260df2e", "SavedRefresh": 165, "SavedBrightness": 70, "GameRefresh": 0
+}

@@ -6,6 +6,14 @@ void Run(string name, Action<string, Fake> test) { var d = Directory.CreateTempS
 FanKeeper Keep(string d, Fake f) { OpenFans open = (out string why, out bool later) => { why = ""; later = false; return f; }; var k = new FanKeeper(d, open, Maker); Check(Soon(() => k.Handle(new("status")).Supported), "connects"); return k; }
 int[] slow = new int[11];
 
+// The same messages the Rust app is tested with, so the two can't drift apart.
+{
+    var at = new DirectoryInfo(AppContext.BaseDirectory); while (at != null && !File.Exists(Path.Combine(at.FullName, "check-privacy.ps1"))) at = at.Parent;
+    using var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(at!.FullName, "rust", "core", "tests", "fixtures", "service.json"))); var root = file.RootElement;
+    bool Same<T>(System.Text.Json.JsonElement e) => System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(System.Text.Json.JsonSerializer.Deserialize<T>(e.GetRawText())), System.Text.Json.Nodes.JsonNode.Parse(e.GetRawText()));
+    foreach (var r in root.GetProperty("requests").EnumerateArray()) Check(Same<FanRequest>(r), "request " + r.GetProperty("Cmd")); Check(Same<FanStatus>(root.GetProperty("status")), "status reply");
+}
+
 Run("faster mode", (d, f) =>
 {
     var k = Keep(d, f); f.Slow = 2; k.Handle(new("mode", Mode: 2)); Check(f.Mode == 2 && f.Limit == 45, "power is held while the curve loads"); Check(k.Handle(new("status")).Watts == 0, "the app is told what's on its way");

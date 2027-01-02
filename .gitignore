@@ -11,3 +11,23 @@ data/
 .claude/
 .wrangler/
 rust/target/
+rust/dist/
+rust/page*.png
+# Secrets and personal files
+.env
+.env.*
+!.env.example
+*.protected
+*.pem
+*.pfx
+*.p12
+*.db
+*.sqlite
+*.sqlite3
+errors.log
+# Local state of editors and AI tools
+.vscode/
+.idea/
+.codex/
+.cursor/
+.DS_Store

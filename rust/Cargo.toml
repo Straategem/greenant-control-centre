@@ -9,7 +9,13 @@ license = "MIT"
 repository = "https://github.com/Straategem/greenant-control-centre"
 
 [workspace.lints.rust]
-warnings = "deny"
+warnings = { level = "deny", priority = -1 }
+
+[workspace.lints.clippy]
+# The rules that find likely bugs and waste stay on, and fail the build. The ones about taste are off, because this code has its own compact style.
+style = { level = "allow", priority = -1 }
+complexity = { level = "allow", priority = -1 }
+possible_missing_else = "allow" # short related statements share a line here, so "} if" is never a forgotten "else"
 
 [patch.crates-io]
 webbrowser = { path = "no-browser" }

@@ -23,6 +23,22 @@ pub fn tools() -> Value {
     ])
 }
 
+/// Checks a request against the rules its own tool publishes, so what an agent is told and what GreenAnt accepts can't drift apart.
+pub fn fits(r: &Request) -> Result<(), String> {
+    let all = tools(); let Some(schema) = all.as_array().and_then(|t| t.iter().find(|t| t["name"] == r.tool.as_str())).map(|t| &t["inputSchema"]) else { return Err("GreenAnt has no tool with that name.".into()) };
+    let none = serde_json::Map::new(); let args = match &r.args { Value::Null => &none, Value::Object(o) => o, _ => return Err("The options must be given by name.".into()) };
+    if let Some(k) = schema["required"].as_array().into_iter().flatten().filter_map(Value::as_str).find(|k| !args.contains_key(*k)) { return Err(format!("{k} is missing.")); }
+    for (k, v) in args {
+        let rule = &schema["properties"][k]; let ok = match rule["type"].as_str() {
+            None => return Err(format!("{} has no option called {}.", r.tool, k.chars().filter(|c| !c.is_control()).take(40).collect::<String>())),
+            Some("boolean") => v.is_boolean(), Some("integer") => v.as_i64().is_some_and(|n| rule["minimum"].as_i64().is_none_or(|m| n >= m) && rule["maximum"].as_i64().is_none_or(|m| n <= m)),
+            Some("string") => v.is_string() && rule["enum"].as_array().is_none_or(|e| e.contains(v)), _ => false, // the colour's pattern is checked where it's read
+        };
+        if !ok { return Err(match (rule["type"].as_str(), rule["enum"].as_array()) { (Some("boolean"), _) => format!("{k} must be true or false"), (Some("integer"), _) => format!("{k} must be a whole number from {} to {}", rule["minimum"], rule["maximum"]), (_, Some(e)) => format!("{k} must be one of: {}", e.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")), _ => format!("{k} must be text") }); }
+    }
+    Ok(())
+}
+
 /// One message in, at most one out.
 pub fn handle(line: &str, call: &mut dyn FnMut(Request) -> Answer) -> Option<String> {
     let bad = |id: Value, code: i32, m: &str| Some(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": m } }).to_string());

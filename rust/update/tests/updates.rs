@@ -73,3 +73,8 @@ fn source(at: &str, k: [u8; 32]) -> Source { Source { list: format!("{at}latest.
     let d = folder("tidy"); let t = d.join("GreenAnt.exe"); let s = d.join(".greenant-update"); for n in ["one/previous", "two/previous"] { fs::create_dir_all(s.join(n)).unwrap(); } fs::write(s.join("one/keep"), "").unwrap(); fs::write(d.join("0.0.1-GreenAnt-test.zip"), "").unwrap(); fs::write(d.join("99.0.0-GreenAnt-test.zip"), "").unwrap(); fs::write(d.join("my-GreenAnt-notes.txt"), "").unwrap(); tidy(&d, &t);
     assert!(s.join("one/previous").exists() && !s.join("two").exists()); assert!(!d.join("0.0.1-GreenAnt-test.zip").exists() && d.join("99.0.0-GreenAnt-test.zip").exists() && d.join("my-GreenAnt-notes.txt").exists()); fs::remove_file(s.join("one/keep")).unwrap(); tidy(&d, &t); assert!(!s.exists()); _ = fs::remove_dir_all(d);
 }
+/// Copies already on people's computers only trust this key. If this fails, they could never update again.
+#[test] fn the_list_published_for_0_4_1_is_still_trusted() {
+    let text = include_str!("fixtures/latest-0.4.1.json"); let keys = Source::real().keys; let l = greenant_update::list::read(text, &keys).unwrap(); assert_eq!(l.version.to_string(), "0.4.1-beta"); assert_eq!(l.files.len(), 3);
+    for (a, b) in [("0.4.1-beta", "9.4.1-beta"), ("\"signature\":\"1", "\"signature\":\"2")] { assert!(text.contains(a)); assert!(greenant_update::list::read(&text.replace(a, b), &keys).is_err(), "{a}"); }
+}
