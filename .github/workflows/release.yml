@@ -41,7 +41,7 @@ jobs:
           sed "s/VERSION/$(cargo pkgid -p greenant | sed 's/.*[#@]//; s/-.*//')/g" app/mac/Info.plist > $A/Info.plist; plutil -lint $A/Info.plist; ! grep -q VERSION $A/Info.plist
           codesign --force --options runtime --sign - dist/GreenAnt.app && codesign --verify --strict dist/GreenAnt.app
           test "$(dist/GreenAnt.app/Contents/MacOS/greenant --version)" && cd dist && ditto -c -k --keepParent GreenAnt.app GreenAnt-mac.zip
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "${{ matrix.name }}", path: "rust/dist/GreenAnt-*", if-no-files-found: error }
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
