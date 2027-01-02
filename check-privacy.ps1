@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $bad = 'System\.Net|HttpClient|WebClient|WebRequest|TcpClient|UdpClient|\bSockets?\b|WebView|winhttp|wininet|ws2_32|requireAdministrator|highestAvailable|runas|std::net|TcpStream|UdpSocket|TcpListener|reqwest|hyper\b|\bureq\b|\bcurl\b|\bpkexec\b|\bsudo\b'
 $dirs = 'src', 'shared', 'fanservice', 'core', 'cli', 'rust' | ForEach-Object { "$PSScriptRoot\$_" } | Where-Object { Test-Path $_ }
-$skip = [IO.Path]::Combine($PSScriptRoot, 'rust', 'update', '') # with each system's own kind of slash
+$skip = [IO.Path]::Combine($PSScriptRoot, 'rust', 'update') + [IO.Path]::DirectorySeparatorChar # the last slash matters: without it, a folder called update2 would be skipped too
 $hits = Get-ChildItem $dirs -Recurse -File -Include *.cs, *.xaml, *.csproj, *.manifest, *.rs, Cargo.toml |
   Where-Object { $_.FullName -notmatch '[\\/](bin|obj|target)[\\/]' -and -not $_.FullName.StartsWith($skip, [StringComparison]::Ordinal) } | Select-String -Pattern $bad | Where-Object Line -notmatch 'Using Remove="System\.Net\.Http"'
 if ($hits) { $hits | ForEach-Object { "$($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }; Write-Error 'Found something to review.'; exit 1 }
