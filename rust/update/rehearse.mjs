@@ -13,7 +13,7 @@ const [what, work, only] = process.argv.slice(2),
   sys = win ? 'windows' : mac ? 'mac' : 'linux';
 const at = (...p) => path.join(work, ...p),
   exe = win ? '.exe' : '';
-const V = { old: '0.4.101-beta', good: '0.4.102-beta', next: '0.4.103-beta', broken: '0.4.104-beta' },
+const V = { old: '0.5.101-beta', good: '0.5.102-beta', next: '0.5.103-beta', broken: '0.5.104-beta' },
   name = sys === 'linux' ? 'GreenAnt-linux.tar.gz' : `GreenAnt-${sys}.zip`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const inner = win ? 'GreenAnt/GreenAnt.exe' : mac ? 'GreenAnt.app/Contents/MacOS/greenant' : 'greenant/greenant';

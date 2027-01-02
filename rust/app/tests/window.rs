@@ -60,3 +60,7 @@ fn is(o: &[Out], f: impl Fn(&Do) -> bool) -> bool { o.iter().any(|x| matches!(x,
     let mut v = demo::view(); v.updates = pretend("0.0.1"); let h = open(v, Page::Updates, Theme::Dark, [1080.0, 1000.0]); assert!(h.query_by_label("GreenAnt is up to date.").is_some() && h.query_by_label("Download").is_none());
     let mut h = page(Page::Overview); assert!(is(&press(&mut h, "See the update"), |d| matches!(d, Do::Page(Page::Updates)))); let mut v = demo::view(); v.settings.update_hours = -1; let mut h = open(v, Page::Overview, Theme::Dark, [1080.0, 1000.0]); asks(&mut h, "Yes, check daily", Ask::Every(24)); asks(&mut h, "Only when I ask", Ask::Every(0));
 }
+#[test] fn the_title_says_which_beta_this_is() {
+    let mut n = env!("CARGO_PKG_VERSION").split('.'); let shown = format!("{}.{} BETA", n.next().unwrap(), n.next().unwrap()); assert_eq!(greenant::SHOWN, shown); assert_eq!(greenant::TITLE, format!("GreenAnt Control Centre {shown}"));
+    let h = open(demo::view(), Page::Overview, Theme::Dark, [1080.0, 1000.0]); assert!(h.query_by_label(&shown).is_some());
+}

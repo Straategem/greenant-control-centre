@@ -2,7 +2,7 @@
 # The private key is kept outside this folder, encrypted so only this Windows account on this computer can open it.
 #   .\sign-update.ps1 -NewKey                      once, then put the public key it prints in rust\update\src\keys.rs
 #   .\sign-update.ps1 -BackUpKey D:\key.backup     an encrypted copy, with a passphrase you choose
-#   .\sign-update.ps1 -Version 0.4.2-beta -Out ..\greenant-website\public\updates\latest.json
+#   .\sign-update.ps1 -Version 0.5.1-beta -Out ..\greenant-website\public\updates\latest.json
 param([switch]$NewKey, [string]$BackUpKey, [string]$Version, [string]$Out, [string]$KeyFolder = "$env:USERPROFILE\GreenAnt-signing")
 $ErrorActionPreference = 'Stop'; $repo = 'Straategem/greenant-control-centre'; $file = "$KeyFolder\update-key.protected"
 function Sign([string[]]$with, [string]$text) { Push-Location "$PSScriptRoot\rust"; try { $r = $text | cargo run -q --locked -p greenant-update --example sign -- @with; if ($LASTEXITCODE) { throw 'Signing failed.' }; $r } finally { Pop-Location } }

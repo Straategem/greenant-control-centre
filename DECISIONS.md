@@ -8,7 +8,7 @@ Choices already made, and why. Please don't undo one without a new reason.
 
 **The brain is separate from hardware.** `rust/app/src/brain.rs` returns jobs instead of doing them. Battery, fan and crash behaviour can then be tested in milliseconds without risking a laptop.
 
-**The older C# app is still here.** Version 0.2 remains in `src` and `core` for reference. Only the service in `fanservice` is still used.
+**The older C# app is gone.** It was removed in 0.5, and only the service in `fanservice` is still C#. The old code is in Git's history before 0.5.
 
 **Settings keep the C# app's format.** PascalCase names and modes stored as numbers let people upgrade without losing anything. That's also why new settings need a safe default.
 

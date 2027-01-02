@@ -72,7 +72,7 @@ Read the summary at the end: a check that couldn't run is listed as SKIPPED, whi
 
 - Work on a branch. `main` is what people see on GitHub, and isn't force-pushed.
 - Commit messages say what changed and why in one plain sentence.
-- **Versions stay on 0.4.x-beta until the owner says otherwise.** The app's number is set in `rust/Cargo.toml`, and `README.md` mentions it. The service has its own in `fanservice/GreenAnt.FanService.csproj`.
+- **Versions stay on 0.5.x-beta until the owner says otherwise.** The title in the app, the website and `README.md` says "0.5 BETA". The app's number is set in `rust/Cargo.toml`, and `README.md` mentions it. The service has its own in `fanservice/GreenAnt.FanService.csproj`.
 
 ## Ask the owner first
 
@@ -84,8 +84,8 @@ Only the owner can do this, because it needs the signing key on their computer.
 
 1. Set the version in `rust/Cargo.toml` and `README.md`, run any `cargo` command to refresh `rust/Cargo.lock`, and add an entry to the top of `rust/update/releases.json`.
 2. Run `node verify.mjs --rehearse`, merge to `main` and wait for GitHub's checks.
-3. Tag that commit locally as `v0.4.x-beta` and push the tag. Never fetch tags from GitHub first: the signing step trusts the local one.
+3. Tag that commit locally as `v0.5.x-beta` and push the tag. Never fetch tags from GitHub first: the signing step trusts the local one.
 4. GitHub builds a draft release. Check its files, then publish it.
-5. In PowerShell 7, with GitHub's `gh` tool signed in, run `.\sign-update.ps1 -Version 0.4.x-beta -Out <website>\public\updates\latest.json`. It refuses files that weren't built from the tagged commit.
+5. In PowerShell 7, with GitHub's `gh` tool signed in, run `.\sign-update.ps1 -Version 0.5.x-beta -Out <website>\public\updates\latest.json`. It refuses files that weren't built from the tagged commit.
 6. In `rust`, run `cargo run -p greenant-update --example live -- <empty folder> <that latest.json>`, which checks the list and download with the app's own code.
 7. In the website repository, move the links in `public/download.html` to the new version, deploy, then repeat step 6 without the file name to check the live copy.

@@ -28,27 +28,20 @@ The first five tasks, with details, are in [HANDOFF.md](HANDOFF.md). Also:
 - **In-game overlay.** Anti-cheat software can object to overlays, so it needs a design that never touches the game.
 - **Graphics card power limits.** On laptops NVIDIA usually locks these.
 
-## Done in 0.4.1-beta
-- Signed updates: checks you control, a mark in the menu, background downloads that carry on after a break, install with one click, and going back by itself if the new version doesn't start.
-- A rehearsal (`rust/update/rehearse.mjs`) that updates real copies against a practice server, and tries broken, tampered, wrongly signed and older ones.
-
 ## Decided against, for updates
 - **Forcing security updates, or rules set by an administrator.** GreenAnt is for one person on their own computer and has no accounts or central server. Old versions can be marked as no longer supported, which shows a clear warning.
 
-## Done in 0.4.0-beta
+## Done so far
+- One app in Rust for Windows, macOS and Linux.
+- Signed updates: checks you control, a mark in the menu, background downloads that carry on after a break, install with one click, and going back by itself if the new version doesn't start.
+- A rehearsal (`rust/update/rehearse.mjs`) that updates real copies against a practice server, and tries broken, tampered, wrongly signed and older ones.
 - A first-run scan that shows what GreenAnt can control, and asks before taking full control.
 - An optimiser with three goals, a list of changes before it makes them, and one-click undo.
 - An optional connection for your own AI agent, with a fixed list of requests.
-
-## Done in 0.3.0-beta
-- Rebuilt in Rust, with one app for Windows, macOS and Linux.
 - Ready-made downloads, built by GitHub from the public code.
 - Start at sign-in, a tray menu for changing mode, and recovery after a crash.
 - Lights on Linux, using the ones the kernel already offers.
-
-## Done in 0.2.0-beta
 - My PC: a first look over any computer, with driver advice and a list of devices that may have lights.
-- A shared core and command line scan for Windows, macOS and Linux.
 - Desktop PCs without a battery, and AMD built-in graphics.
 - Four modes, automatic Battery Saver, watt limits, custom fan curves and the performance button with its light.
 - Battery health, charge care, battery report and the list of programs keeping NVIDIA awake.

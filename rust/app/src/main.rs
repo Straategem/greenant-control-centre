@@ -57,7 +57,7 @@ fn main() -> ExitCode {
         one = claim(&dir); if one.is_none() { return ExitCode::SUCCESS; } // the first one shows itself
         let c = ctx.clone(); if updated { healthy = Some(dir.join("updates")); } match runner::start(dir, updated, move || if let Some(c) = c.get() { c.request_repaint(); }) { Ok(l) => link = Some(l), Err(e) => { eprintln!("GreenAnt couldn't start: {e}"); return ExitCode::FAILURE; } }
     }
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../ant.png")).ok(); let mut v = egui::ViewportBuilder::default().with_title("GreenAnt Control Centre").with_app_id("greenant").with_inner_size([1080.0, 740.0]).with_min_inner_size([860.0, 560.0]).with_decorations(false); if let Some(i) = icon.clone() { v = v.with_icon(i); }
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../ant.png")).ok(); let mut v = egui::ViewportBuilder::default().with_title(greenant::TITLE).with_app_id("greenant").with_inner_size([1080.0, 740.0]).with_min_inner_size([860.0, 560.0]).with_decorations(false); if let Some(i) = icon.clone() { v = v.with_icon(i); }
     let light = has("--light"); let hide = has("--hidden"); let quitter = link.clone();
     let done = eframe::run_native("GreenAnt", eframe::NativeOptions { viewport: v, centered: true, ..Default::default() }, Box::new(move |cc| {
         _ = ctx.set(cc.egui_ctx.clone()); window::style(&cc.egui_ctx); if pretend { cc.egui_ctx.set_theme(if light { egui::Theme::Light } else { egui::Theme::Dark }); }

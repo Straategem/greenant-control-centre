@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GreenAnt.FanService</AssemblyName>
     <RootNamespace>GreenAnt</RootNamespace>
-    <Version>0.2.0-beta</Version>
+    <Version>0.5.0-beta</Version>
     <Product>GreenAnt Fan Service</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <Deterministic>true</Deterministic>

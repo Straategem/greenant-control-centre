@@ -4,8 +4,8 @@ The state of GreenAnt on 2 January 2027, for whoever works on it next. Read [AGE
 
 ## Current status
 
-- **Released:** 0.4.1-beta, for Windows, macOS and Linux. It's tag `v0.4.1-beta` on `main`.
-- **Branch:** `main`. Since 0.4.1-beta it has gained these documents, `verify.mjs`, more tests, stricter checks on AI agent requests and a Linux security update. These aren't in a release yet.
+- **Version:** 0.5.0-beta, shown as "0.5 BETA", for Windows, macOS and Linux. Earlier releases have been withdrawn.
+- **Branch:** `main`.
 - **Unfinished code:** none. The open work is in the tasks below.
 
 **Finished:** the scan, dashboard, four modes, automatic Battery Saver, lights, game profiles, optimiser, AI agent connection, signed updates, and the optional Windows service for fans, watts and charging.
@@ -15,7 +15,7 @@ The state of GreenAnt on 2 January 2027, for whoever works on it next. Read [AGE
 - The service works on one laptop model.
 - Hybrid graphics: GreenAnt gives advice and checks for known problems, but doesn't switch.
 
-**Never tested on real hardware:** a Mac or Linux gaming PC, a desktop PC, AMD graphics, the AI connection inside a real AI app, and 0.4.x while unplugged.
+**Never tested on real hardware:** a Mac or Linux gaming PC, a desktop PC, AMD graphics, the AI connection inside a real AI app, and the Rust app while unplugged.
 
 ## Set up and run
 
@@ -44,7 +44,7 @@ Before you commit, run `node verify.mjs` from the top folder.
 | Check | Where it runs |
 |---|---|
 | Secrets, document links, network code, lint, types, Rust tests, known security problems | Everywhere, also with `--quick` |
-| C# service and older C# app | Windows, full run |
+| C# service | Windows, full run |
 | Production build and the real window with a pretend computer | Everywhere, full run |
 | Real updates between practice copies | With `--rehearse` |
 
@@ -78,10 +78,12 @@ Closing the window currently quits, so automatic Battery Saver stops.
 - **Files:** `rust/app/src/tray.rs`, `rust/app/src/main.rs`.
 - **Done when:** it works on GNOME (with its tray extension) and KDE; where there's no tray, closing still quits; and no new network-capable dependency is added.
 
-### 5. Retire the older C# app
+### 5. Go through the dependency updates
 
-- **Files:** `src`, `core`, `cli`, `tests`, `tests-core`, `install.ps1`, `uninstall.ps1`, `verify.mjs`, `README.md`, `.github/workflows/check.yml`.
-- **Done when:** the owner has agreed; a tag marks the last commit that had it; `shared` and the service still build; and `README.md` no longer mentions it.
+Dependabot has opened several. Some are big jumps, such as `windows` and `windows-registry`.
+
+- **Files:** `rust/Cargo.toml`, the `Cargo.toml` in each crate, `fanservice/GreenAnt.FanService.csproj`, `tests-service/GreenAnt.ServiceTests.csproj`, `.github/workflows`.
+- **Done when:** each is merged or closed with a reason, one at a time; GitHub's actions stay pinned by commit; and `node verify.mjs --rehearse` passes on Windows afterwards.
 
 More ideas are in [BACKLOG.md](BACKLOG.md).
 
@@ -91,7 +93,7 @@ More ideas are in [BACKLOG.md](BACKLOG.md).
 - **Sliders are easy to knock.** See task 1.
 - **Two CodeQL alerts** (invalid pointer access, in `rust/hw/src/windows.rs`). Both pointers come from Windows and are checked before use, so they look like false alarms. They're left open for a second opinion.
 - **Three Linux parts are unmaintained** (`zbus_names`, `zvariant`, `zvariant_derive`). `cargo audit` lists them as warnings. They have no known security hole and no replacement yet.
-- **Two Dependabot pull requests** update GitHub's `checkout` and `setup-dotnet` actions. Review and merge them.
+- **Dependabot pull requests are waiting.** See task 5.
 - **GitHub doesn't require checks to pass** before a merge to `main`. Look before you merge.
 - **The installed service can be older than the code.** Updates don't replace it. The installer must be run again.
 - **Downloads aren't signed** for Windows or macOS, so the first install shows a warning.
@@ -125,5 +127,5 @@ After that, start on task 1 under "Next tasks" in HANDOFF.md. Work on a new bran
 and run `node verify.mjs` before you commit. Use `--demo` to look at the app, so you don't change a real computer.
 
 Ask me before publishing a release, deploying the website, spending money, or anything that changes
-a computer's boot, graphics mode or firmware. Keep the version on 0.4.x-beta.
+a computer's boot, graphics mode or firmware. Keep the version on 0.5.x-beta.
 ```

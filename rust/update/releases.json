@@ -1,6 +1,4 @@
 [
-  { "version": "0.4.1-beta", "released": "2027-01-02", "kind": "feature", "summary": "GreenAnt can now update itself, when you choose.",
-    "notes": ["Checks for updates daily, weekly or only when you ask", "Downloads in the background and carries on after a break", "Every update is signed and checked before it's installed", "Goes back to your old version by itself if a new one doesn't start"] },
-  { "version": "0.4.0-beta", "released": "2026-12-30", "kind": "feature", "summary": "A first-run scan, an optimiser and an AI agent connection.",
-    "notes": ["Looks over your computer the first time you open it", "Optimises for battery, everyday use or speed, with one-click undo", "Can let your own AI agent tune the computer, if you allow it"] }
+  { "version": "0.5.0-beta", "released": "2027-01-02", "kind": "feature", "summary": "A tidier GreenAnt, with stricter checks.",
+    "notes": ["Shows its version in the title", "Checks every request from an AI agent more strictly, and refuses anything it doesn't know", "Updates a Linux part with a known fault"] }
 ]

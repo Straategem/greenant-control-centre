@@ -102,7 +102,7 @@ impl Window {
         let p = paint_of(ui); let ctx = ui.ctx().clone(); let drag = ui.interact(ui.max_rect(), ui.id().with("move"), Sense::click_and_drag()); let big = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         if drag.double_clicked() { ctx.send_viewport_cmd(ViewportCommand::Maximized(!big)); } else if drag.drag_started() { ctx.send_viewport_cmd(ViewportCommand::StartDrag); }
         ui.horizontal_centered(|ui| {
-            if let Some(t) = &self.logo { ui.add(egui::Image::new(t).fit_to_exact_size(vec2(28.0, 28.0))); } ui.label(RichText::new("GreenAnt").size(18.0).strong()); Frame::new().fill(p.sel).corner_radius(6).inner_margin(Margin::symmetric(7, 2)).show(ui, |ui| ui.label(RichText::new("BETA").size(11.0).strong()));
+            if let Some(t) = &self.logo { ui.add(egui::Image::new(t).fit_to_exact_size(vec2(28.0, 28.0))); } ui.label(RichText::new("GreenAnt").size(18.0).strong()); Frame::new().fill(p.sel).corner_radius(6).inner_margin(Margin::symmetric(7, 2)).show(ui, |ui| ui.label(RichText::new(crate::SHOWN).size(11.0).strong()));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 for (icon, name) in [(0, "Close"), (1, "Maximise"), (2, "Minimise")] {
                     let (r, resp) = ui.allocate_exact_size(vec2(34.0, 28.0), Sense::click()); resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name)); let hot = resp.hovered() || resp.has_focus(); let d = ui.painter(); if hot { d.rect_filled(r, 6.0, if icon == 0 { Color32::from_rgb(0xC4, 0x2B, 0x1C) } else { p.sel }); }

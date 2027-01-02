@@ -1,7 +1,7 @@
 # Fails if any part except the updater (rust/update) contains network code, if the updater could reach anywhere but its two fixed addresses, or if the app asks for admin rights.
 $ErrorActionPreference = 'Stop'
 $bad = 'System\.Net|HttpClient|WebClient|WebRequest|TcpClient|UdpClient|\bSockets?\b|WebView|winhttp|wininet|ws2_32|requireAdministrator|highestAvailable|runas|std::net|TcpStream|UdpSocket|TcpListener|reqwest|hyper\b|\bureq\b|\bcurl\b|\bpkexec\b|\bsudo\b'
-$dirs = 'src', 'shared', 'fanservice', 'core', 'cli', 'rust' | ForEach-Object { "$PSScriptRoot\$_" } | Where-Object { Test-Path $_ }
+$dirs = 'shared', 'fanservice', 'rust' | ForEach-Object { "$PSScriptRoot\$_" } | Where-Object { Test-Path $_ }
 $skip = [IO.Path]::Combine($PSScriptRoot, 'rust', 'update') + [IO.Path]::DirectorySeparatorChar # the last slash matters: without it, a folder called update2 would be skipped too
 $hits = Get-ChildItem $dirs -Recurse -File -Include *.cs, *.xaml, *.csproj, *.manifest, *.rs, Cargo.toml |
   Where-Object { $_.FullName -notmatch '[\\/](bin|obj|target)[\\/]' -and -not $_.FullName.StartsWith($skip, [StringComparison]::Ordinal) } | Select-String -Pattern $bad | Where-Object Line -notmatch 'Using Remove="System\.Net\.Http"'

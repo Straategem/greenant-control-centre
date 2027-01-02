@@ -1,6 +1,6 @@
 <img src="docs/logo.png" width="96" alt="GreenAnt logo: a green ant">
 
-# GreenAnt Control Centre (BETA)
+# GreenAnt Control Centre 0.5 BETA
 
 A free, open-source control centre for gaming laptops and PCs. Full speed when you're plugged in, and far less power use when you're not.
 
@@ -10,7 +10,7 @@ It runs on Windows, macOS and Linux, and is written in Rust. What it can change 
 
 GreenAnt has no accounts, no adverts and no telemetry. It collects and shares nothing about you or your PC. It stays offline unless you let it check for updates.
 
-> **Beta (0.4.1-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
+> **Version 0.5 BETA: a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
 ## What it does
 
@@ -89,8 +89,6 @@ cargo build --release -p greenant
 ```
 
 In Battery Saver on battery, Windows turns the screen off after 3 minutes and sleeps after 10.
-
-**Coming from 0.2?** That was a separate Windows app, still here in `src` and installed with `install.ps1`. The two never run at the same time.
 
 ## Fan, laptop mode, watt limit and charge control (optional)
 

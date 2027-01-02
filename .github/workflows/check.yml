@@ -20,20 +20,9 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with: { dotnet-version: 10.0.x }
       - run: dotnet build fanservice -c Release
-      - run: dotnet run --project tests -c Release
       - run: dotnet run --project tests-service -c Release
       - run: ./check-privacy.ps1
         shell: pwsh
-  core:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } } # the Rust version covers macOS
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { persist-credentials: false }
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with: { dotnet-version: 10.0.x }
-      - run: dotnet run --project tests-core -c Release
-      - run: dotnet run --project cli -c Release -- scan
   rust:
     strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest, macos-latest] } }
     runs-on: ${{ matrix.os }}

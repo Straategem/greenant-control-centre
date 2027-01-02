@@ -1,7 +1,7 @@
 // Runs every check in one go. From the repository root:
 //
 //   node verify.mjs            everything, including the production build
-//   node verify.mjs --quick    skips the production build, the pictures and the C# parts
+//   node verify.mjs --quick    skips the production build, the pictures and the Windows service
 //   node verify.mjs --rehearse everything, plus real updates between practice copies (about five minutes more)
 //   node verify.mjs --no-window    for machines without a screen or graphics driver
 //
@@ -98,7 +98,7 @@ step('No secrets or personal files', () => {
 step('Documents point at files that exist', () => {
   const bad = [];
   const pages = files().filter(f => f.endsWith('.md'));
-  const known = /^(rust|core|cli|src|shared|fanservice|tests[a-z-]*|docs|\.github)\//;
+  const known = /^(rust|shared|fanservice|tests-service|docs|\.github)\//;
   for (const page of pages) {
     const text = fs.readFileSync(path.join(root, page), 'utf8').replace(/^```[\s\S]*?^```/gm, '');
     for (const [, to] of text.matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)/g))
@@ -131,12 +131,12 @@ step('Known security problems in dependencies', () => {
   run('cargo', ['audit'], rust);
 });
 
-step('Windows service and older C# app', () => {
+step('Optional Windows service', () => {
   if (quick) skip('--quick');
   if (process.platform !== 'win32') skip('Windows only');
   if (!has('dotnet')) skip('needs the .NET 10 SDK');
   run('dotnet', ['build', 'fanservice', '-c', 'Release', '-v', 'q']);
-  for (const tests of ['tests-service', 'tests', 'tests-core']) run('dotnet', ['run', '--project', tests, '-c', 'Release']);
+  run('dotnet', ['run', '--project', 'tests-service', '-c', 'Release']);
 });
 
 step('Production build', () => {

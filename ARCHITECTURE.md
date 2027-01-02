@@ -35,9 +35,8 @@ flowchart LR
 | `rust/update` | Finds, checks and installs updates. The only part that goes online |
 | `rust/no-browser` | Replaces a dependency that could open web pages, so only GreenAnt's own fixed links can |
 | `fanservice` | The optional Windows service in C#, and the only part with admin rights |
-| `shared` | C# safety rules used by the service and the older app |
+| `shared` | C# safety rules used by the service |
 | `tests-service` | Tests for the service, with a pretend fan controller |
-| `src`, `core`, `cli`, `tests`, `tests-core` | The older C# app (0.2) and its tests. Kept for reference, still checked, not released |
 | `.github/workflows` | `check.yml` runs on every push. `release.yml` builds downloads from a version tag |
 
 The website is in a separate private repository. It's plain HTML and CSS on Cloudflare, with no scripts.
