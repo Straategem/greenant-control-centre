@@ -31,7 +31,7 @@ if (what === 'build') {
   // Only ever stops programs running from the practice folder.
   const running = () => { if (win) return execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process greenant -EA SilentlyContinue | Where-Object { $_.Path -like '${home.replaceAll('/', '\\')}\\*' } | ForEach-Object Id`]).toString().trim().split(/\s+/).filter(Boolean).map(Number); try { return execFileSync('pgrep', ['-f', home]).toString().trim().split('\n').map(Number); } catch { return []; } };
   const stop = async () => { for (const p of running()) try { process.kill(p); } catch {} await until(() => running().length === 0, 10); }; const outcomes = [];
-  const go = () => { const s = settings(); s.UpdateChecked = 0; fs.writeFileSync(file, JSON.stringify(s)); served = []; spawn(app, [], { env, stdio: 'ignore', detached: true }).unref(); }; let bad = 0; const check = (ok, t) => { console.log(ok ? '  ok  ' : '  BAD ', t); if (!ok) bad++; }; const kept = () => { const s = settings(); return s.BatteryBrightness === 63 && s.Games?.[0]?.Name === 'Kept'; };
+  const go = () => { const s = settings(); s.UpdateChecked = 0; s.UpdateTried = 0; fs.writeFileSync(file, JSON.stringify(s)); served = []; spawn(app, [], { env, stdio: 'ignore', detached: true }).unref(); }; let bad = 0; const check = (ok, t) => { console.log(ok ? '  ok  ' : '  BAD ', t); if (!ok) bad++; }; const kept = () => { const s = settings(); return s.BatteryBrightness === 63 && s.Games?.[0]?.Name === 'Kept'; };
   const healthy = path.join(conf, 'updates', 'healthy'), says = () => { try { return fs.readFileSync(healthy, 'utf8').trim(); } catch { return ''; } };
   try {
     check(version() === V.old, `starts at ${V.old}`);
