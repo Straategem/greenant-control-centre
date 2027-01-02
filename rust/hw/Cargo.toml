@@ -18,7 +18,7 @@ sysinfo = { version = "0.38", default-features = false, features = ["system", "d
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_System_UpdateAgent", "Win32_Foundation", "Devices_Lights", "Devices_Enumeration", "Foundation_Collections", "UI"] }
-windows-registry = "0.6"
+windows-registry = "0.101"
 wmi = { version = "0.18.4", default-features = false }
 
 [[example]]
