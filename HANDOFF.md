@@ -98,6 +98,8 @@ More ideas are in [BACKLOG.md](BACKLOG.md).
 - **Downloads aren't signed** for Windows or macOS, so the first install shows a warning.
 
 **Easy to trip over**
+- GitHub uses the newest Rust, whose lint can be stricter than yours. Run `rustup update` if a check fails only there.
+- Mac and Linux code isn't compiled on Windows. Push your branch and wait for GitHub before you merge.
 - Don't run `cargo fmt`. See [DECISIONS.md](DECISIONS.md).
 - If the repository is in a synced or deeply nested folder, set `CARGO_TARGET_DIR` to a short path elsewhere. Windows' path limit causes odd errors otherwise.
 - Only one GreenAnt runs at a time. Starting a second shows the first one's window. `--demo` is separate.

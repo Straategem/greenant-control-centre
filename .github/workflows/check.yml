@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
-      - run: cargo clippy --workspace --all-targets --locked # each system compiles different code, so each is checked
+      - run: cargo clippy --workspace --all-targets --locked --keep-going # each system compiles different code, so each is checked
       - run: cargo test --workspace --locked
       # Opens the real window with a pretend computer, and keeps the pictures.
       - if: runner.os == 'Linux'

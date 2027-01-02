@@ -120,7 +120,7 @@ step('Only the updater can go online', () => {
 });
 
 step('Lint and types', () => {
-  run('cargo', ['clippy', '--workspace', '--all-targets', '--locked'], rust);
+  run('cargo', ['clippy', '--workspace', '--all-targets', '--locked', '--keep-going'], rust);
   run('cargo', ['clippy', '-p', 'greenant', '--locked', '--features', 'rehearsal'], rust);
 });
 

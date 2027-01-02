@@ -6,4 +6,5 @@ use greenant_hw::{keys::Keys, single::One};
     #[cfg(unix)] { let first = One::claim(&dir).unwrap(); assert!(!first.asked_to_show()); assert!(One::claim(&dir).is_none()); assert!(first.asked_to_show()); assert!(!first.asked_to_show()); drop(first); assert!(One::claim(&dir).is_some()); }
     std::fs::remove_dir_all(dir).unwrap();
 }
+#[allow(clippy::drop_non_drop)] // only Windows has something to stop
 #[test] fn hot_keys_stop_cleanly() { for _ in 0..3 { let (k, taken) = Keys::listen(|_| {}); assert!(taken.len() <= 4); drop(k); } }
