@@ -20,6 +20,6 @@
     <Compile Include="..\shared\WattLimit.cs" />
     <Compile Include="..\shared\TestedModels.cs" />
     <PackageReference Include="System.Management" Version="10.0.0" />
-    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
   </ItemGroup>
 </Project>
