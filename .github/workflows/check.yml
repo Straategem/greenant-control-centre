@@ -47,3 +47,10 @@ jobs:
         if: always()
         with: { name: "pictures-${{ runner.os }}", path: rust/page*.png, if-no-files-found: ignore }
       - run: cargo run --locked -p greenant-hw --example look
+      # Updates real copies against a practice server. GitHub's Windows machines can't open the window, so that one is run by hand.
+      - if: runner.os != 'Windows'
+        run: |
+          node update/rehearse.mjs build "$RUNNER_TEMP/rehearsal"
+          ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1280x900x24"' || '' }} node update/rehearse.mjs run "$RUNNER_TEMP/rehearsal"
+        shell: bash
+        env: { LIBGL_ALWAYS_SOFTWARE: 1 }

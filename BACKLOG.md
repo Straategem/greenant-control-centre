@@ -6,7 +6,7 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - Moving the optional service to Rust, so nothing needs the .NET SDK.
 - A tray icon on Linux.
 - SSD wear and temperature. Windows only gives these to admins, so it would need the optional service.
-- Signed downloads. Signing certificates for Windows and macOS cost money every year.
+- Signed downloads, so Windows and macOS stop warning about the first install. (Updates have GreenAnt's own signature already.) Signing certificates for Windows and macOS cost money every year.
 
 ## Needs a real check
 - The AI agent connection inside different AI apps. It has been driven by a test program so far.
@@ -26,6 +26,13 @@ What's done, what's next and what's stuck. Tested on one laptop so far: an After
 - **Windows key lock while playing.** GreenAnt would have to watch every key you press, which breaks its privacy promise and may upset anti-cheat software. Many gaming keyboards have their own switch for it.
 - **In-game overlay.** Anti-cheat software can object to overlays, so it needs a design that never touches the game.
 - **Graphics card power limits.** On laptops NVIDIA usually locks these.
+
+## Done in 0.4.1-beta
+- Signed updates: checks you control, a mark in the menu, background downloads that carry on after a break, install with one click, and going back by itself if the new version doesn't start.
+- A rehearsal (`rust/update/rehearse.mjs`) that updates real copies against a practice server, and tries broken, tampered, wrongly signed and older ones.
+
+## Decided against, for updates
+- **Forcing security updates, or rules set by an administrator.** GreenAnt is for one person on their own computer and has no accounts or central server. Old versions can be marked as no longer supported, which shows a clear warning.
 
 ## Done in 0.4.0-beta
 - A first-run scan that shows what GreenAnt can control, and asks before taking full control.

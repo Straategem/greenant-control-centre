@@ -5,4 +5,5 @@ pub mod demo;
 pub mod draw;
 pub mod optimise;
 pub mod runner;
+pub mod updates;
 pub mod window;

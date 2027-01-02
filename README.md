@@ -8,7 +8,7 @@ It runs on Windows, macOS and Linux, and is written in Rust. What it can change 
 
 **Website: [greenant.app](https://greenant.app)**
 
-GreenAnt has no accounts, no adverts and no telemetry. It contains no network code, so it collects and shares nothing about you or your PC.
+GreenAnt has no accounts, no adverts and no telemetry. It collects and shares nothing about you or your PC. It stays offline unless you let it check for updates.
 
 > **Beta (0.4.0-beta): a work in progress, so expect rough edges.** Tested on one laptop so far: an AfterShock Rift 16X with an Intel i9-14900HX and an RTX 4090. Reports from other models are very welcome.
 
@@ -16,6 +16,7 @@ GreenAnt has no accounts, no adverts and no telemetry. It contains no network co
 
 - **My PC:** looks over your computer the first time you open it. It lists your main devices and lights, points out faults and old graphics drivers, and shows newer drivers that Windows Update has for your hardware. You choose what to install.
 - **First-run scan:** shows what was found on your computer and which controls GreenAnt has there, then asks whether you agree to full control. You can say no and still use everything by hand.
+- **Updates:** GreenAnt can check daily or weekly, or only when you ask. Updates are signed, download in the background and install when you say so. If a new version doesn't start, your old one comes back by itself.
 - **Optimise:** choose longest battery, everyday or most speed. GreenAnt lists the changes first, makes them together, and can put everything back with one click. It uses fixed rules on your computer, not an online AI.
 - **Your own AI agent (optional):** an AI app that supports MCP, such as Claude, can read your computer's status and tune it with the same controls and limits. It's off until you agree and turn it on. See below.
 - **Live dashboard:** graphics, processor, memory and drive use, plus NVIDIA temperature, power and video memory.
@@ -118,7 +119,7 @@ The agent can read the computer's status, use the built-in optimiser, change mod
 
 ## Privacy and security
 
-See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md). To check for network code yourself, run `.\check-privacy.ps1`.
+See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md). To check that only the updater can go online, run `.\check-privacy.ps1`.
 
 ## Support the project
 

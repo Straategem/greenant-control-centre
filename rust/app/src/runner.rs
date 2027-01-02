@@ -1,11 +1,11 @@
 //! Does the brain's jobs on background threads, so the window never waits and battery switching carries on while it's hidden.
 use crate::agent;
-use crate::brain::{Brain, Do, Job, Page, Reading, View};
+use crate::{brain::{Brain, Do, Job, Page, Reading, View}, updates::{News, Worker}};
 use greenant_core::{battery::Health, engine::Engine, fans::{FanRequest, FanStatus}, follow::Rgb, history, pc::{Date, Offer, Pc}, settings::{self, Loaded, write_safely}};
 use greenant_hw::{self as hw, Drive, KeepingAwake, Startup, ThisPc, button::Button, lights::{Light, Lights}, programs::Programs, sensors::Sensors, service};
 use std::{fs, io::Write, path::{Path, PathBuf}, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}, mpsc::{Receiver, RecvTimeoutError, Sender, channel}}, thread, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
-pub enum Msg { Do(Do), Shown(bool), Answer(Option<FanStatus>), Lights(Vec<Light>), LightFailed(String, String), Scanned(Pc), Offers(Option<Vec<Offer>>), Health(Option<Health>), Startup(Vec<Startup>, String), Drives(Vec<Drive>) }
+pub enum Msg { Do(Do), Shown(bool), Answer(Option<FanStatus>), Lights(Vec<Light>), LightFailed(String, String), Scanned(Pc), Offers(Option<Vec<Offer>>), Health(Option<Health>), Startup(Vec<Startup>, String), Drives(Vec<Drive>), Update(News) }
 enum Paint { Find, Set(String, Rgb, i32, bool) }
 #[derive(Clone)]
 pub struct Link { pub tx: Sender<Msg>, view: Arc<Mutex<Arc<View>>>, done: Arc<AtomicBool> }
@@ -17,15 +17,15 @@ impl Link {
 }
 
 /// `changed` is called when there's something new to show.
-pub fn start(dir: PathBuf, changed: impl Fn() + Send + 'static) -> std::io::Result<Link> {
+pub fn start(dir: PathBuf, updated: bool, changed: impl Fn() + Send + 'static) -> std::io::Result<Link> {
     let (tx, rx) = channel(); let link = Link { tx, view: Arc::default(), done: Arc::default() }; let mine = link.clone();
     thread::Builder::new().name("brain".into()).spawn(move || {
         let log = dir.join("errors.log"); let old = std::panic::take_hook(); std::panic::set_hook(Box::new(move |i| { note_error(&log, &i.to_string()); old(i); }));
-        for _ in 0..4 { if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&dir, &mine, &rx, &changed))).is_ok() { return; } thread::sleep(Duration::from_secs(1)); } // the settings on disk hold the way back, so starting again is safe
+        for _ in 0..4 { if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&dir, updated, &mine, &rx, &changed))).is_ok() { return; } thread::sleep(Duration::from_secs(1)); } // the settings on disk hold the way back, so starting again is safe
         mine.done.store(true, Ordering::Release);
     })?; Ok(link)
 }
-fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
+fn work(dir: &Path, updated: bool, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
     let mut file = dir.join("settings.json"); let mut warn = None;
     let s = match settings::load(&file) {
         Loaded::Fine(s) | Loaded::New(s) => s,
@@ -41,6 +41,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
         publish(&b); changed();
         match rx.recv() { Ok(Msg::Do(Do::Accept)) => b.act(Do::Accept), Ok(Msg::Do(Do::Change(f))) => { f(&mut b.engine.settings); b.view.settings = b.engine.settings.clone(); } Ok(Msg::Do(Do::Quit)) | Err(_) => { link.done.store(true, Ordering::Release); return; } _ => {} }
     }
+    let updates = { let tx = link.tx.clone(); Worker::new(dir, updated, move |n| _ = tx.send(Msg::Update(n))) }; b.view.updates.can = updates.can();
     let ask = asker(link.tx.clone()); let paint = painter(link.tx.clone()); _ = paint.send(Paint::Find); let ts = |f: fn() -> Msg| { let tx = link.tx.clone(); thread::spawn(move || _ = tx.send(f())); };
     ts(|| Msg::Health(hw::battery_health())); ts(|| Msg::Drives(hw::drives())); let s = &b.engine.settings; let (first, tell) = (!s.welcomed || !s.asked_control, s.agent); if first || tell { b.act(Do::Scan(false)); b.engine.settings.welcomed = true; } if tell { ts(|| Msg::Startup(hw::startup_apps(), String::new())); } agent::forget(dir);
     let log = dir.join("battery-history.csv"); _ = history::trim(&log, 4_000_000);
@@ -69,6 +70,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
             Some(Msg::Scanned(pc)) => { b.view.pc = Some(pc); b.view.scanning = false; b.view.scan_note.clear(); }
             Some(Msg::Offers(o)) => { b.view.scanning = false; b.view.scan_note = match &o { None => "Windows Update couldn't be asked just now.", Some(o) if o.is_empty() => "Windows Update has no newer drivers to offer.", Some(_) => "Checked with Windows Update." }.into(); b.view.offers = o.unwrap_or_default(); }
             Some(Msg::Health(h)) => b.health(h),
+            Some(Msg::Update(n)) => b.update_news(n),
             Some(Msg::Startup(l, note)) => { b.view.startup = l; b.view.startup_note = note; }
             Some(Msg::Drives(d)) => { if let Some(w) = hw::drive_warning(&d) { b.warn(w); } b.view.drives = d; }
         }
@@ -81,6 +83,7 @@ fn work(dir: &Path, link: &Link, rx: &Receiver<Msg>, changed: &dyn Fn()) {
             Job::Scan(false) => ts(|| Msg::Scanned(hw::scan())), Job::Scan(true) => ts(|| Msg::Offers(hw::driver_offers(true))),
             Job::Startup(a, on) => { let tx = link.tx.clone(); thread::spawn(move || { let ok = hw::set_startup(&a, on); _ = tx.send(Msg::Startup(hw::startup_apps(), if ok { String::new() } else { format!("{} couldn't be changed.", a.label) })); }); }
             Job::Autostart(on) => { if !hw::autostart::set(on) { b.view.startup_note = "That couldn't be changed.".into(); } b.view.autostart = hw::autostart::is_on(); }
+            Job::Update(w) => updates.begin(w),
             Job::SaveBackup(t) => b.view.backup_note = match save_backup(&t) { Some(p) => format!("Saved to {p}"), None => "The backup couldn't be saved.".into() },
         } }
         publish(&b); if shown { changed(); }

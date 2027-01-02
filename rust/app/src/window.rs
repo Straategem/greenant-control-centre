@@ -1,5 +1,5 @@
 //! Everything you see. It only reads the view and notes what you asked for, so tests can click through all of it.
-use crate::{agent, brain::{Brain, COOL, Do, Page, QUIET, View}, draw::{self, card, main_button, note, paint_of, warn}, optimise::{self, Goal, Reach}};
+use crate::{agent, brain::{Brain, COOL, Do, Page, QUIET, View}, draw::{self, card, main_button, note, paint_of, warn}, optimise::{self, Goal, Reach}, updates::{Ask, Stage}};
 use eframe::egui::{self, Align, Color32, ComboBox, CornerRadius, Frame, Grid, Layout, Margin, RichText, ScrollArea, Sense, Slider, Stroke, TextEdit, Ui, ViewportCommand, vec2};
 use greenant_core::{battery::{Wear, time_left}, fans::{CPU_FLOOR, CUSTOM_WATTS, Curve, DEFAULT, GPU_FLOOR, MAX_WATTS, MIN_WATTS, make_safe}, follow::{Follow, Rgb}, games::{self, GameRule}, mode::Mode, pc, settings::{LightChoice, MAX_PROFILES, Settings}};
 use std::{collections::HashMap, sync::Arc};
@@ -7,7 +7,9 @@ use std::{collections::HashMap, sync::Arc};
 pub const DONATE: &str = "https://ko-fi.com/straategem";
 pub const SUPPORT: &str = "https://github.com/Straategem/greenant-control-centre/issues/new/choose";
 pub const BUG: &str = "https://github.com/Straategem/greenant-control-centre/issues/new?template=bug.yml";
-const PAGES: [(Page, &str); 9] = [(Page::Overview, "Overview"), (Page::Optimise, "Optimise"), (Page::Battery, "Battery"), (Page::Graphs, "Graphs"), (Page::Fans, "Fans"), (Page::Lighting, "Lighting"), (Page::Games, "Games"), (Page::Startup, "Startup"), (Page::Pc, "My PC")];
+pub const RELEASES: &str = "https://github.com/Straategem/greenant-control-centre/releases";
+pub const DOWNLOADS: &str = "https://greenant.app/download";
+const PAGES: [(Page, &str); 10] = [(Page::Overview, "Overview"), (Page::Optimise, "Optimise"), (Page::Battery, "Battery"), (Page::Graphs, "Graphs"), (Page::Fans, "Fans"), (Page::Lighting, "Lighting"), (Page::Games, "Games"), (Page::Startup, "Startup"), (Page::Pc, "My PC"), (Page::Updates, "Updates")];
 
 /// What agreeing to full control means.
 pub const CONTROL: [&str; 3] = [
@@ -53,11 +55,11 @@ impl Window {
         if self.view.notice { egui::CentralPanel::default().frame(bar(Margin::same(24))).show(ui, |ui| self.notice(ui)); edges(ui); return; }
         if !self.view.settings.asked_control { egui::CentralPanel::default().frame(bar(Margin::same(24))).show(ui, |ui| self.setup(ui)); edges(ui); return; }
         egui::Panel::left("pages").exact_size(132.0).resizable(false).show_separator_line(false).frame(bar(Margin::symmetric(10, 4))).show(ui, |ui| for (page, name) in PAGES {
-            let on = self.page == page; let t = RichText::new(name).size(15.0); let r = ui.add_sized([112.0, 34.0], egui::Button::selectable(on, if on { t.strong().color(p.ink) } else { t.color(p.dim) }).fill(if on { p.sel } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).right_text("")); r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name)); if on { ui.painter().rect_filled(egui::Rect::from_min_size(r.rect.left_top() + vec2(0.0, 8.0), vec2(3.0, 18.0)), 2.0, p.green); } if r.clicked() { self.go(page); }
+            let on = self.page == page; let t = RichText::new(name).size(15.0); let r = ui.add_sized([112.0, 34.0], egui::Button::selectable(on, if on { t.strong().color(p.ink) } else { t.color(p.dim) }).fill(if on { p.sel } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).right_text("")); r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name)); if on { ui.painter().rect_filled(egui::Rect::from_min_size(r.rect.left_top() + vec2(0.0, 8.0), vec2(3.0, 18.0)), 2.0, p.green); } if page == Page::Updates && self.view.updates.waiting(&self.view.settings) { ui.painter().circle_filled(r.rect.right_center() - vec2(14.0, 0.0), 4.5, p.green); r.clone().on_hover_text("An update is available"); } if r.clicked() { self.go(page); }
         });
         egui::CentralPanel::default().frame(bar(Margin { left: 6, right: 6, top: 2, bottom: 0 })).show(ui, |ui| {
             for (i, w) in self.view.warnings.clone().into_iter().enumerate() { Frame::new().fill(p.card).stroke(Stroke::new(1.0, p.amber)).corner_radius(10).inner_margin(10).show(ui, |ui| ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| { if ui.button("Dismiss").clicked() { self.act(Do::Dismiss(i)); } ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(&w).wrap())); }))); ui.add_space(8.0); }
-            ScrollArea::vertical().id_salt(self.page as u8).auto_shrink(false).show(ui, |ui| { Frame::new().inner_margin(Margin { right: 12, ..Default::default() }).show(ui, |ui| { let v = self.view.clone(); match self.page { Page::Overview => self.overview(ui, &v), Page::Battery => self.battery(ui, &v), Page::Graphs => graphs(ui, &v), Page::Fans => self.fans(ui, &v), Page::Lighting => self.lighting(ui, &v), Page::Games => self.games(ui, &v), Page::Startup => self.startup(ui, &v), Page::Pc => self.pc(ui, &v), Page::Optimise => self.optimise(ui, &v) } }); });
+            ScrollArea::vertical().id_salt(self.page as u8).auto_shrink(false).show(ui, |ui| { Frame::new().inner_margin(Margin { right: 12, ..Default::default() }).show(ui, |ui| { let v = self.view.clone(); match self.page { Page::Overview => self.overview(ui, &v), Page::Battery => self.battery(ui, &v), Page::Graphs => graphs(ui, &v), Page::Fans => self.fans(ui, &v), Page::Lighting => self.lighting(ui, &v), Page::Games => self.games(ui, &v), Page::Startup => self.startup(ui, &v), Page::Pc => self.pc(ui, &v), Page::Optimise => self.optimise(ui, &v), Page::Updates => self.updates(ui, &v) } }); });
         });
         edges(ui);
     }
@@ -114,11 +116,11 @@ impl Window {
     }
     fn bottom(&mut self, ui: &mut Ui) { ui.horizontal_centered(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         if ui.button("Report a bug").on_hover_text("Opens the bug form on GitHub in your browser. Nothing is sent from this app.").clicked() { self.out.push(Out::Open(BUG)); } if ui.button("Support").on_hover_text("Opens GreenAnt's help page on GitHub in your browser").clicked() { self.out.push(Out::Open(SUPPORT)); }
-        let p = paint_of(ui); ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(if self.view.last.is_empty() { "Private: nothing leaves this computer" } else { &self.view.last }).color(p.dim).size(13.0)).truncate()));
+        let p = paint_of(ui); ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(if self.view.last.is_empty() { "Private: nothing about you is collected" } else { &self.view.last }).color(p.dim).size(13.0)).truncate()));
     })); }
 
     fn overview(&mut self, ui: &mut Ui, v: &View) {
-        let p = paint_of(ui);
+        let p = paint_of(ui); self.update_card(ui, v);
         card(ui, "", |ui| {
             ui.columns(4, |c| for (i, m) in Mode::ALL.into_iter().enumerate() { let on = v.mode.0 == m; let b = egui::Button::selectable(on, RichText::new(m.name()).size(15.0).strong().color(if on { p.on_green } else { p.ink })).fill(if on { p.green } else { p.well }).stroke(Stroke::NONE); if c[i].add_sized([c[i].available_width(), 46.0], b).on_hover_text(["Longest battery life", "Cool and quiet", "Everyday use", "Full speed"][i]).clicked() { self.act(Do::Choose(m)); } });
             if let Some(g) = &v.playing { ui.add_space(6.0); note(ui, format!("Playing {g}")); } if !v.can.modes { ui.add_space(6.0); note(ui, "This computer doesn't let programs change its power mode, so the modes change GreenAnt's own settings only."); }
@@ -227,6 +229,41 @@ impl Window {
     }
     fn add(&mut self, exe: String) { self.change(move |s| s.games.push(GameRule::new(&exe, &exe))); }
 
+    /// On Overview: one question before GreenAnt ever goes online by itself, then a short note when there's something new.
+    fn update_card(&mut self, ui: &mut Ui, v: &View) {
+        let (u, s) = (&v.updates, &v.settings);
+        if s.update_hours < 0 { card(ui, "Check for updates automatically?", |ui| { note(ui, "Once a day, GreenAnt would ask greenant.app for its list of versions. It sends nothing about you or your computer."); ui.horizontal_wrapped(|ui| { if main_button(ui, true, "Yes, check daily") { self.act(Do::Update(Ask::Every(24))); } if ui.button("Only when I ask").clicked() { self.act(Do::Update(Ask::Every(0))); } }); }); ui.add_space(2.0); }
+        else if u.waiting(s) && let Some(f) = &u.found { card(ui, &format!("GreenAnt {} is available", f.list.version), |ui| { ui.add(egui::Label::new(&f.list.summary).wrap()); ui.horizontal_wrapped(|ui| { if main_button(ui, true, "See the update") { self.go(Page::Updates); } if ui.button("Remind me tomorrow").clicked() { self.act(Do::Update(Ask::Later)); } }); }); ui.add_space(2.0); }
+    }
+    fn updates(&mut self, ui: &mut Ui, v: &View) {
+        let (u, s) = (&v.updates, &v.settings); let new = u.found.as_ref().filter(|f| f.newer); let mb = |n: u64| format!("{:.1} MB", n as f64 / 1e6);
+        if u.found.as_ref().is_some_and(|f| !f.supported) { warn(ui, "This version of GreenAnt is no longer supported. Please update."); }
+        ui.columns(2, |c| {
+            card(&mut c[0], &format!("You have GreenAnt {}", greenant_update::THIS), |ui| {
+                match new {
+                    Some(f) => { draw::big(ui, format!("{} is available", f.list.version), 18.0); note(ui, format!("{}, released {}, {}", match f.list.kind { greenant_update::list::Kind::Security => "Security update", greenant_update::list::Kind::Maintenance => "Fixes", _ => "New features" }, f.list.released, f.list.file().map_or(String::new(), |x| mb(x.size)))); ui.add(egui::Label::new(&f.list.summary).wrap()); }
+                    None if u.found.is_some() => { ui.label("GreenAnt is up to date."); } None => note(ui, "Not checked yet."),
+                }
+                ui.add_space(4.0);
+                match &u.stage {
+                    Stage::Checking => note(ui, "Checking…"),
+                    Stage::Downloading { have, size, left } => { let part = *have as f32 / (*size).max(1) as f32; ui.add(egui::ProgressBar::new(part).text(format!("{:.0}%", part * 100.0)).fill(paint_of(ui).green)); note(ui, format!("{} of {}{}. You can keep using GreenAnt.", mb(*have), mb(*size), match left { Some(n) if *n >= 90 => format!(", about {} minutes left", (n + 30) / 60), Some(n) => format!(", about {n} seconds left"), None => String::new() })); if ui.button("Pause").clicked() { self.act(Do::Update(Ask::Pause)); } }
+                    Stage::Ready => { note(ui, "Downloaded and checked. GreenAnt closes for a few seconds, then opens again. Your settings are kept, and the laptop looks after its own fans until GreenAnt is back."); if v.playing.is_some() { warn(ui, "You're playing a game, so finish that first."); } ui.horizontal_wrapped(|ui| { if main_button(ui, v.playing.is_none(), "Restart and install") { self.act(Do::Update(Ask::Install)); } if ui.button("Remind me tomorrow").clicked() { self.act(Do::Update(Ask::Later)); } }); }
+                    Stage::Installing | Stage::Restart => note(ui, "Getting the new version ready. GreenAnt will close and open again."),
+                    Stage::Idle => { ui.horizontal_wrapped(|ui| { if new.is_some() { if u.can { if main_button(ui, true, "Download") { self.act(Do::Update(Ask::Download)); } } else if main_button(ui, true, "Open the download page") { self.out.push(Out::Open(DOWNLOADS)); } if ui.button("Remind me tomorrow").clicked() { self.act(Do::Update(Ask::Later)); } } if ui.button("Check for updates").clicked() { self.act(Do::Update(Ask::Check)); } }); if new.is_some() && !u.can { note(ui, "GreenAnt can't replace itself in this folder, so install this one by hand."); } }
+                }
+                if !u.note.is_empty() { ui.add_space(4.0); warn(ui, u.note.clone()); }
+            });
+            card(&mut c[0], "How updates work", |ui| {
+                ui.horizontal_wrapped(|ui| for (h, t) in [(24, "Check daily"), (168, "Weekly"), (0, "Only when I ask")] { if ui.selectable_label(s.update_hours == h, t).clicked() && s.update_hours != h { self.act(Do::Update(Ask::Every(h))); } });
+                let mut on = s.update_download; if check(ui, &mut on, "Download updates when they're found").changed() { self.act(Do::Update(Ask::Auto(on))); }
+                note(ui, "Nothing is ever installed until you choose it. Each update must carry GreenAnt's signature, and if the new version doesn't start, your old one is put back.");
+                note(ui, "Checking asks greenant.app for a list of versions, and downloads come from GitHub. They can see your internet address, as any website can. Nothing else about you is sent.");
+            });
+            if let Some(f) = new { card(&mut c[1], &format!("What's new in {}", f.list.version), |ui| for n in &f.list.notes { ui.add(egui::Label::new(format!("• {n}")).wrap()); }); }
+            card(&mut c[1], "Earlier versions", |ui| { for p in u.found.iter().flat_map(|f| &f.list.history).take(5) { ui.label(RichText::new(format!("{}, {}", p.version, p.released)).strong()); for n in &p.notes { note(ui, format!("• {n}")); } } if ui.button("View all release notes").on_hover_text("Opens GitHub in your browser").clicked() { self.out.push(Out::Open(RELEASES)); } });
+        });
+    }
     fn startup(&mut self, ui: &mut Ui, v: &View) {
         if !v.startup_note.is_empty() { warn(ui, v.startup_note.clone()); }
         ui.columns(2, |c| {

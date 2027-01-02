@@ -1,5 +1,5 @@
 //! Turns readings and your clicks into jobs. It touches no hardware itself, so all of it can be tested.
-use crate::{agent::{Answer, Request}, optimise::{self, Goal, Reach, Step}};
+use crate::{agent::{Answer, Request}, optimise::{self, Goal, Reach, Step}, updates::{self, Ask, Updates}};
 use greenant_core::{battery::{Health, Wear}, engine::{Engine, Machine}, fans::{CPU_FLOOR, Curve, DEFAULT, FanRequest, FanStatus, GPU_FLOOR, MAX_WATTS, effective_watts, make_safe}, follow::{self, Follow, Rgb}, games, heat::HeatWatch, history, mode::Mode, pc::{Offer, Pc}, settings::{Before, LightChoice, Settings}};
 use greenant_hw::{OnNvidia, Battery, Can, Drive, Graphics, Startup, Switch, lights::Light, programs::Busy, sensors::Sample};
 use serde_json::{Value, json};
@@ -7,7 +7,7 @@ use std::{collections::{HashMap, HashSet, VecDeque}, time::Duration};
 
 pub const KEPT: usize = 180;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Page { #[default] Overview, Battery, Graphs, Fans, Lighting, Games, Startup, Pc, Optimise }
+pub enum Page { #[default] Overview, Battery, Graphs, Fans, Lighting, Games, Startup, Pc, Optimise, Updates }
 
 /// Everything the window shows.
 #[derive(Clone, Debug, Default)]
@@ -15,7 +15,7 @@ pub struct View {
     pub settings: Settings, pub mode: Mode0, pub last: String, pub battery: Battery, pub health: Option<Health>, pub graphics: Graphics, pub can: Can, pub sample: Sample, pub past: VecDeque<Sample>,
     pub service: bool, pub fans: Option<FanStatus>, pub button: Option<&'static str>, pub lights: Vec<Light>, pub looked_for_lights: bool, pub light_problem: String, pub playing: Option<String>,
     pub pc: Option<Pc>, pub offers: Vec<Offer>, pub scanning: bool, pub scan_note: String, pub startup: Vec<Startup>, pub startup_note: String, pub busy: Vec<Busy>, pub on_nvidia: Vec<OnNvidia>, pub running: Vec<String>, pub report: Vec<history::Row>, pub drives: Vec<Drive>, pub switch: Switch,
-    pub warnings: Vec<String>, pub backup_note: String, pub notice: bool, pub agent_log: Vec<String>, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>,
+    pub warnings: Vec<String>, pub backup_note: String, pub notice: bool, pub agent_log: Vec<String>, pub autostart: bool, pub refresh: Option<i32>, pub brightness: Option<i32>, pub updates: Updates,
 }
 /// Mode has no natural default, so the view starts at Balanced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct Mode0(pub Mode);
@@ -23,10 +23,10 @@ impl Default for Mode0 { fn default() -> Self { Mode0(Mode::Balanced) } }
 
 type Change = Box<dyn FnOnce(&mut Settings) + Send>;
 /// What you asked for in the window.
-pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Accept, Control(bool), Agent(bool), Optimise(Goal), Undo, Keep, Page(Page), Focus(bool), Quit }
+pub enum Do { Choose(Mode), Change(Change), Light(String, LightChoice), AllLights(LightChoice), Profile(String), Fans(bool, Curve, Curve), Care(i32), FullOnce, Scan(bool), Startup(Startup, bool), Backup, Restore(String), Dismiss(usize), Autostart(bool), Accept, Control(bool), Agent(bool), Optimise(Goal), Undo, Keep, Update(Ask), Page(Page), Focus(bool), Quit }
 /// What the runner should do next.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Job { Ask(FanRequest), Paint { id: String, colour: Rgb, percent: i32, keep: bool }, Tell(String), Log(String), Scan(bool), Startup(Startup, bool), Autostart(bool), SaveBackup(String) }
+pub enum Job { Ask(FanRequest), Paint { id: String, colour: Rgb, percent: i32, keep: bool }, Tell(String), Log(String), Scan(bool), Startup(Startup, bool), Autostart(bool), SaveBackup(String), Update(updates::Work) }
 #[derive(Clone, Debug, Default)]
 pub struct Reading { pub battery: Battery, pub graphics: Graphics, pub sample: Sample, pub pressed: Option<Mode>, pub running: Option<HashSet<String>>, pub unix_seconds: u64 }
 
@@ -67,6 +67,7 @@ impl<M: Machine> Brain<M> {
             Do::Optimise(g) => { _ = self.optimise(g); }
             Do::Undo => { _ = self.undo(); }
             Do::Keep => { self.engine.settings.before = None; self.engine.save(); }
+            Do::Update(a) => self.update(a),
             Do::Page(p) => self.page = p,
             Do::Focus(f) => { if f && !self.focused { let shared: Vec<_> = self.view.lights.iter().filter(|l| l.needs_focus).map(|l| l.id.clone()).collect(); for id in shared { self.painted.remove(&id); } } self.focused = f; }
             Do::Quit => self.quit(),
@@ -138,9 +139,13 @@ impl<M: Machine> Brain<M> {
         self.now = now; let ac = r.battery.on_ac; let v = &mut self.view; v.battery = r.battery; v.graphics = r.graphics; v.sample = r.sample.clone(); v.past.push_back(r.sample); while v.past.len() > KEPT { v.past.pop_front(); }
         if let Some(m) = r.pressed && self.s().follow_button { self.engine.choose(m, ac); }
         if let Some(run) = r.running { self.game(&run, ac); } else { self.engine.update(ac); }
-        self.battery_care(ac); self.watch_heat(); self.log(r.unix_seconds); self.paint(); self.sync(); self.poll();
+        self.battery_care(ac); self.watch_heat(); self.log(r.unix_seconds); self.watch_updates(r.unix_seconds); self.paint(); self.sync(); self.poll();
         if self.dirty { self.dirty = !self.engine.save(); } self.on_ac = Some(ac); self.show();
     }
+    // ---- updates. Nothing here runs until the person has chosen to check, or asks ----
+    fn update(&mut self, a: Ask) { let w = self.view.updates.ask(a, &mut self.engine.settings); self.engine.save(); self.jobs.extend(w.map(Job::Update)); }
+    fn watch_updates(&mut self, unix: u64) { let (w, tell, save) = self.view.updates.tick(unix, &mut self.engine.settings); self.dirty |= save; self.jobs.extend(w.map(Job::Update)); self.jobs.extend(tell.map(Job::Tell)); }
+    pub fn update_news(&mut self, n: updates::News) { let w = self.view.updates.hear(n, &mut self.engine.settings); self.engine.save(); self.jobs.extend(w.map(Job::Update)); self.show(); }
     fn game(&mut self, running: &HashSet<String>, ac: bool) {
         let g = games::pick(&self.s().games, running).cloned(); let (was, is) = (self.engine.playing().map(|g| g.exe.clone()), g.as_ref().map(|g| g.exe.clone()));
         if was != is { match &g { Some(g) if !g.lights.is_empty() => self.engine.settings.start_game_lights(&g.lights), _ => self.engine.settings.end_game_lights() } self.dirty = true; }

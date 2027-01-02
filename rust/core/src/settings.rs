@@ -54,6 +54,10 @@ pub struct Settings {
     pub asked_control: bool, pub full_control: bool, pub agent: bool, #[serde(deserialize_with = "or_default")] pub before: Option<Before>, pub follow: Follow,
     #[serde(deserialize_with = "good_list")] pub games: Vec<GameRule>,
     pub mode_keys: bool, pub heat_alerts: bool,
+    /// Hours between update checks. 0 = only when asked, -1 = the person hasn't chosen yet, so GreenAnt stays offline.
+    pub update_hours: i32, pub update_download: bool, pub update_checked: u64, pub update_later: u64,
+    /// The newest version ever listed, and the last one the person was told about.
+    #[serde(deserialize_with = "or_default")] pub update_seen: String, #[serde(deserialize_with = "or_default")] pub update_told: String,
     #[serde(deserialize_with = "good_list")] pub background_apps: Vec<String>,
     // What to put back afterwards. On disk, so a crash or restart can't lose it.
     pub saver_active: bool,
@@ -65,7 +69,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             selected: None, theme: String::new(), auto_saver: true, follow_button: true, lower_refresh: true, calm_background_apps: true, keep_battery_history: false, watt_limits: vec![25, 0, 0, 0], care_after_full_charge: -1,
-            charge_reminder: true, health_warned: 0, battery_brightness: 40, lights: Lights::new(), light_profiles: BTreeMap::new(), welcomed: false, accepted_risk: false, asked_control: false, full_control: false, agent: false, before: None, follow: Follow::Off, games: vec![], mode_keys: false, heat_alerts: true,
+            charge_reminder: true, health_warned: 0, battery_brightness: 40, lights: Lights::new(), light_profiles: BTreeMap::new(), welcomed: false, accepted_risk: false, asked_control: false, full_control: false, agent: false, before: None, follow: Follow::Off, games: vec![], mode_keys: false, heat_alerts: true, update_hours: -1, update_download: false, update_checked: 0, update_later: 0, update_seen: String::new(), update_told: String::new(),
             background_apps: ["EpicGamesLauncher", "EpicWebHelper", "EOSOverlayRenderer-Win64-Shipping", "steamwebhelper", "GalaxyClient", "EADesktop", "Battle.net", "OneDrive", "OneDrive.Sync.Service", "AdskAccessUIHost", "AdskIdentityManager", "iCloudHome"].map(String::from).to_vec(),
             saver_active: false, saved_plan: BALANCED_PLAN.into(), saved_refresh: 0, saved_brightness: -1, game_refresh: 0, game_lights: None,
         }
@@ -86,7 +90,7 @@ fn is_plan(s: &str) -> bool { (1..=40).contains(&s.len()) && s.bytes().all(|b| b
 impl Settings {
     /// Makes anything a damaged or hand-edited file could hold safe to use.
     pub fn clean(&mut self) {
-        self.battery_brightness = self.battery_brightness.clamp(10, 100);
+        self.battery_brightness = self.battery_brightness.clamp(10, 100); if ![-1, 0, 24, 168].contains(&self.update_hours) { self.update_hours = -1; }
         if !is_plan(&self.saved_plan) { self.saved_plan = BALANCED_PLAN.into(); }
         if self.watt_limits.len() != 4 { self.watt_limits = vec![25, 0, 0, 0]; }
         for w in &mut self.watt_limits { *w = (*w).clamp(0, 160); }
@@ -105,6 +109,7 @@ impl Settings {
         self.saver_active = from.saver_active; self.saved_plan.clone_from(&from.saved_plan); self.saved_refresh = from.saved_refresh; self.saved_brightness = from.saved_brightness; self.game_refresh = from.game_refresh;
         self.game_lights.clone_from(&from.game_lights); self.health_warned = from.health_warned; self.care_after_full_charge = from.care_after_full_charge; self.welcomed = from.welcomed; self.accepted_risk = from.accepted_risk;
         (self.asked_control, self.full_control, self.agent) = (from.asked_control, from.full_control, from.agent); self.before.clone_from(&from.before); // agreeing is for the person at this computer
+        (self.update_hours, self.update_download, self.update_checked, self.update_later) = (from.update_hours, from.update_download, from.update_checked, from.update_later); self.update_seen.clone_from(&from.update_seen); self.update_told.clone_from(&from.update_told); // so is going online
         self.keep_battery_history = from.keep_battery_history; // only the person at this computer can turn on a record
     }
     /// Takes on the choices in a backup, keeping this computer's own way back.

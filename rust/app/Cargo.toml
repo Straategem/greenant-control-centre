@@ -12,9 +12,14 @@ workspace = true
 [dependencies]
 greenant-core = { path = "../core" }
 greenant-hw = { path = "../hw" }
+greenant-update = { path = "../update" }
 eframe = { version = "0.35", default-features = false, features = ["glow", "default_fonts", "accesskit", "wayland", "x11"] }
 serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[features]
+# For rehearsing an update against a practice server. Never used for a release.
+rehearsal = ["greenant-update/rehearsal"]
 
 [dev-dependencies]
 egui_kittest = { version = "0.35", default-features = false }

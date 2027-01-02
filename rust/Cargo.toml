@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["core", "hw", "app", "no-browser"]
+members = ["core", "hw", "update", "app", "no-browser"]
 
 [workspace.package]
-version = "0.4.0-beta"
+version = "0.4.1-beta"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/Straategem/greenant-control-centre"
