@@ -22,7 +22,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 rehearsal = ["greenant-update/rehearsal"]
 
 [dev-dependencies]
-egui_kittest = { version = "0.35", default-features = false }
+egui_kittest = { version = "0.38", default-features = false }
 
 [[bin]]
 name = "greenant"
