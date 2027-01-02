@@ -116,7 +116,7 @@ impl Window {
     }
     fn bottom(&mut self, ui: &mut Ui) { ui.horizontal_centered(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         if ui.button("Report a bug").on_hover_text("Opens the bug form on GitHub in your browser. Nothing is sent from this app.").clicked() { self.out.push(Out::Open(BUG)); } if ui.button("Support").on_hover_text("Opens GreenAnt's help page on GitHub in your browser").clicked() { self.out.push(Out::Open(SUPPORT)); }
-        let p = paint_of(ui); ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(if self.view.last.is_empty() { "Private: nothing about you is collected" } else { &self.view.last }).color(p.dim).size(13.0)).truncate()));
+        let p = paint_of(ui); ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&self.view.last).color(p.dim).size(13.0)).truncate()));
     })); }
 
     fn overview(&mut self, ui: &mut Ui, v: &View) {
