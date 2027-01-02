@@ -5,7 +5,7 @@ The state of GreenAnt on 2 January 2027, for whoever works on it next. Read [AGE
 ## Current status
 
 - **Released:** 0.4.1-beta, for Windows, macOS and Linux. It's tag `v0.4.1-beta` on `main`.
-- **Branch:** `chore/handoff-prep`. It adds these documents, `verify.mjs`, more tests and stricter checks on AI agent requests. It also contains the one commit from `feature/updates` that isn't on `main` yet (`rust/update/examples/live.rs`).
+- **Branch:** `main`. Since 0.4.1-beta it has gained these documents, `verify.mjs`, more tests, stricter checks on AI agent requests and a Linux security update. These aren't in a release yet.
 - **Unfinished code:** none. The open work is in the tasks below.
 
 **Finished:** the scan, dashboard, four modes, automatic Battery Saver, lights, game profiles, optimiser, AI agent connection, signed updates, and the optional Windows service for fans, watts and charging.
@@ -24,7 +24,6 @@ You need [Git](https://git-scm.com), [Rust](https://rustup.rs) 1.94 or later and
 ```
 git clone https://github.com/Straategem/greenant-control-centre
 cd greenant-control-centre
-git switch chore/handoff-prep     # until it's merged
 node verify.mjs --quick
 ```
 
@@ -116,7 +115,7 @@ Paste this into ChatGPT, Codex or another coding agent that can open the reposit
 
 ```
 You're taking over GreenAnt, an open-source control centre for gaming PCs, written in Rust:
-https://github.com/Straategem/greenant-control-centre (branch chore/handoff-prep, or main once it's merged).
+https://github.com/Straategem/greenant-control-centre (branch main).
 
 Before changing anything, read AGENTS.md, ARCHITECTURE.md, DECISIONS.md and HANDOFF.md, in that order.
 AGENTS.md has rules on privacy, hardware safety and releases that you must not break.
