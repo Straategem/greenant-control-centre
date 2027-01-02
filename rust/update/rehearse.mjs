@@ -6,7 +6,7 @@ const [what, work, only] = process.argv.slice(2), here = process.cwd(), win = pr
 const V = { old: '0.4.101-beta', good: '0.4.102-beta', next: '0.4.103-beta', broken: '0.4.104-beta' }, name = sys === 'linux' ? 'GreenAnt-linux.tar.gz' : `GreenAnt-${sys}.zip`; const sleep = ms => new Promise(r => setTimeout(r, ms));
 const inner = win ? 'GreenAnt/GreenAnt.exe' : mac ? 'GreenAnt.app/Contents/MacOS/greenant' : 'greenant/greenant';
 if (what === 'build') {
-  fs.mkdirSync(at('src'), { recursive: true }); fs.cpSync(here, at('src'), { recursive: true, filter: p => !/[\\/]target([\\/]|$)/.test(p) }); const toml = at('src', 'Cargo.toml'), first = fs.readFileSync(toml, 'utf8');
+  fs.mkdirSync(at('src'), { recursive: true }); fs.cpSync(here, at('src'), { recursive: true, filter: p => !/[\\/]target([\\/]|$)/.test(p) }); for (const n of ['LICENSE', 'PRIVACY.md']) fs.copyFileSync(path.join(here, '..', n), at(n)); const toml = at('src', 'Cargo.toml'), first = fs.readFileSync(toml, 'utf8');
   for (const [k, v] of Object.entries(V).filter(([k]) => !only || k === only)) {
     fs.writeFileSync(toml, first.replace(/^version = ".*"$/m, `version = "${v}"`)); const env = { ...process.env, CARGO_TARGET_DIR: at('target') }; delete env.GREENANT_REHEARSAL_BROKEN; if (k === 'broken') env.GREENANT_REHEARSAL_BROKEN = '1';
     execFileSync('cargo', ['build', '-q', '-p', 'greenant', '--features', 'rehearsal'], { cwd: at('src'), env, stdio: 'inherit' });

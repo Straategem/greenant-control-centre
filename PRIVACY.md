@@ -3,7 +3,7 @@
 GreenAnt collects nothing about you.
 
 - It has no telemetry, crash reports or accounts.
-- **It stays offline until you choose to check for updates.** GreenAnt asks once. If you say yes, it checks once a day, or weekly, and when it starts, at most once an hour. If you say no, it goes online only when you press **Check for updates** or **Download**.
+- **It stays offline until you choose to check for updates.** GreenAnt asks once. If you say yes, it checks once a day, or weekly, and when it starts, at most once an hour. If a check fails, it tries again an hour later. If you say no, it goes online only when you press **Check for updates** or **Download**.
 - An update check asks `greenant.app` for one fixed file, the same for everyone. It sends no version, system, identifier or settings. Downloads come from GitHub. Like any website, Cloudflare (which hosts greenant.app) and GitHub can see your internet address, and GitHub can see which download you chose.
 - **Check Windows Update** on the My PC tab asks the Windows Update built into Windows to look for drivers. Windows then contacts Microsoft, as it does for its own updates. This only happens when you press the button. GreenAnt itself connects to nothing for this.
 - The scan of your PC stays in memory and is never saved. **Copy report** puts it on your clipboard, with models and driver versions but no serial numbers, user names or network addresses. A device you have named yourself could show that name, so read it before you share it.

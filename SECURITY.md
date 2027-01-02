@@ -15,12 +15,12 @@
 
 ## Updates
 
-- The updater is one small part, in `rust/update`. It can only fetch, only over HTTPS, and only from `greenant.app` and this repository's releases. `check-privacy.ps1` checks that on every change.
+- The updater is one small part, in `rust/update`. It can only fetch, only over HTTPS, and only from `greenant.app` and this repository's releases on GitHub. It follows a redirect only to GitHub's own file servers. `check-privacy.ps1` checks that on every change.
 - The list of versions is signed (Ed25519), and the public key is built into the app. The signature covers the version, size and SHA-256 fingerprint of each download. A list or file that doesn't match is thrown away.
-- The private key isn't on GitHub, on the website or in the code. Releases are signed on the maintainer's own computer after checking GitHub's record of where each file was built. So taking over the GitHub or website account isn't enough to send out a fake update.
+- The private key isn't on GitHub, on the website or in the code. Releases are signed on the maintainer's own computer after checking GitHub's record that each file was built from the exact commit on that computer. So taking over the GitHub or website account isn't enough to send out a fake update.
 - The list can't choose where a download comes from, run anything, or move you to an older version. GreenAnt remembers the newest version it has seen, so an old list can't be replayed to it later.
 - Files are checked when they arrive and again just before installing. The new version must then run and report the right version number before anything is replaced.
-- The version you already had does the swap and watches the new one. If the new one doesn't start properly within a minute, it puts the old version and your settings back.
+- The version you already had does the swap and watches the new one. If the new one doesn't start properly within a minute, it puts the old version and your settings back. A power cut in the instant between the two steps of the swap could leave GreenAnt missing on Windows or a Mac. The earlier version would then be in the `.greenant-update` folder beside it.
 - Nothing is installed until you choose it, security updates included.
 - What it can't do: an attacker who controls the website could hide a new update from you, though not fake one. Someone who already controls your account on the computer could replace GreenAnt directly.
 - The optional fan service isn't updated this way, because replacing it needs admin approval. Run its installer again for a newer one.

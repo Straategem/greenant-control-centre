@@ -40,18 +40,18 @@ impl Updates {
     }
     /// Once a tick. Gives back work to start, something to tell the person, and whether the settings changed.
     pub fn tick(&mut self, unix: u64, s: &mut Settings) -> (Option<Work>, Option<String>, bool) {
-        self.now = unix; let mut save = false; if s.update_later > unix + 2 * DAY { s.update_later = 0; save = true; } if s.update_checked > unix { s.update_checked = 0; save = true; } // the clock was changed
+        self.now = unix; let mut save = false; if s.update_later > unix + 2 * DAY { s.update_later = 0; save = true; } if s.update_checked.max(s.update_tried) > unix { (s.update_checked, s.update_tried) = (0, 0); save = true; } // the clock was changed
         if s.update_hours > 0 && self.stage == Stage::Idle && unix >= self.next {
             // Looks at each start, but not more than once an hour however often it's opened.
-            let wait = if self.found.is_none() { HOUR } else { s.update_hours as u64 * HOUR }; let due = s.update_checked + wait; if unix >= due { return (self.look(s, false), None, save); } self.next = due;
+            let wait = if self.found.is_none() { HOUR } else { s.update_hours as u64 * HOUR }; let due = (s.update_checked + wait).max(s.update_tried + HOUR); if unix >= due { return (self.look(s, false), None, save); } self.next = due;
         }
         if self.waiting(s) && let Some(f) = self.new() { let n = f.list.version.to_string(); if s.update_told != n { let t = format!("GreenAnt {n} is available. {}", f.list.summary); s.update_told = n; return (None, Some(t), true); } } (None, None, save)
     }
     pub fn hear(&mut self, n: News, s: &mut Settings) -> Option<Work> {
         match n {
             News::Checked(r) => {
-                self.stage = Stage::Idle; self.next = self.now + HOUR;
-                match r { Ok(f) => { s.update_checked = self.now; self.next = 0; s.update_seen = f.list.version.to_string(); self.found = Some(f); if s.update_download { return self.fetch(); } } Err(e) => if self.by_hand { self.note = e; } else if !e.contains("couldn't reach") { self.note = e; } }
+                self.stage = Stage::Idle; self.next = 0; s.update_tried = self.now;
+                match r { Ok(f) => { s.update_checked = self.now; s.update_seen = f.list.version.to_string(); self.found = Some(f); if s.update_download { return self.fetch(); } } Err(e) => if self.by_hand { self.note = e; } else if !e.contains("couldn't reach") { self.note = e; } }
             }
             News::Arriving { have, size, left } => if matches!(self.stage, Stage::Downloading { .. }) { self.stage = Stage::Downloading { have, size, left }; },
             News::Downloaded(r) => match r { Ok(()) => self.stage = Stage::Ready, Err(e) => { self.stage = Stage::Idle; self.note = e; } },

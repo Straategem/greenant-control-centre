@@ -21,11 +21,14 @@ if ($NewKey) {
   # Reads the public release itself, and checks GitHub's record that these files were built there from this project's code.
   $notes = Get-Content "$PSScriptRoot\rust\update\releases.json" -Raw | ConvertFrom-Json; $n = $notes | Where-Object version -eq $Version; if (-not $n) { throw "Add $Version to rust\update\releases.json first." }
   if ((gh release view "v$Version" --repo $repo --json isDraft --jq .isDraft) -ne 'false') { throw "v$Version isn't published yet." }
+  # The code on this computer decides which build is right, so nobody who takes over GitHub can choose another. Never fetch tags before this.
+  $commit = git -C $PSScriptRoot rev-parse --verify "v$Version^{commit}"; if ($LASTEXITCODE) { throw "Tag v$Version on this computer first. Don't fetch it from GitHub." }
+  if ((git -C $PSScriptRoot show "${commit}:rust/Cargo.toml") -notcontains "version = `"$Version`"") { throw "The code at v$Version says it's a different version." }; "Signing the build of commit $commit"
   $d = Join-Path ([IO.Path]::GetTempPath()) "greenant-sign-$([guid]::NewGuid().ToString('N'))"; New-Item -ItemType Directory $d | Out-Null
   try {
     gh release download "v$Version" --repo $repo --dir $d --pattern 'GreenAnt-*'; if ($LASTEXITCODE) { throw 'The release files could not be downloaded.' }; $files = [ordered]@{}
     foreach ($s in @{ windows = 'GreenAnt-windows.zip'; mac = 'GreenAnt-mac.zip'; linux = 'GreenAnt-linux.tar.gz' }.GetEnumerator()) {
-      $f = "$d\$($s.Value)"; gh attestation verify $f --repo $repo --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/v$Version" | Out-Null; if ($LASTEXITCODE) { throw "$($s.Value) has no valid build record." }
+      $f = "$d\$($s.Value)"; gh attestation verify $f --repo $repo --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/v$Version" --source-digest $commit | Out-Null; if ($LASTEXITCODE) { throw "$($s.Value) has no valid build record." }
       $files[$s.Key] = [ordered]@{ name = $s.Value; size = (Get-Item $f).Length; sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
     }
     $list = [ordered]@{ version = $n.version; released = $n.released; kind = $n.kind; summary = $n.summary; notes = @($n.notes); files = $files; history = @($notes | Where-Object version -ne $Version | Select-Object -First 5 version, released, notes) }; if ($n.oldest_supported) { $list.oldest_supported = $n.oldest_supported }

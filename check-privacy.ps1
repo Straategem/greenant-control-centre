@@ -9,8 +9,9 @@ $updater = "$PSScriptRoot\rust\update"
 if (Test-Path $updater) {
   # The updater may fetch, but only from these, only with GET, and it may never ask for admin rights.
   $code = Get-ChildItem "$updater\src" -Filter *.rs; $known = 'https://greenant.app/updates/latest.json', 'https://github.com/Straategem/greenant-control-centre/releases/download/', 'http://127.0.0.1:'
-  $odd = $code | Select-String -Pattern 'https?://[^"\s]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Where-Object { $u = $_; -not ($known | Where-Object { $u.StartsWith($_) }) }
+  $odd = $code | Select-String -Pattern 'https?://[^"\s]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Where-Object { $u = $_; $u -ne 'https://' -and -not ($known | Where-Object { $u.StartsWith($_) }) }
   if ($odd) { "$($odd -join ', ')"; Write-Error 'The updater mentions an address that isn''t on the list.'; exit 1 }
+  if (-not ($code | Select-String -SimpleMatch 'hosts: &["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"] }')) { Write-Error 'The list of download servers has changed.'; exit 1 }
   $no = $code | Select-String -Pattern '\.(post|put|patch|delete|send_json|send_form|send_empty|run)\(|requireAdministrator|runas|\bpkexec\b|\bsudo\b|TcpListener'; if ($no) { $no | ForEach-Object { "$($_.Filename):$($_.LineNumber)" }; Write-Error 'The updater could send something, listen, or ask for admin rights.'; exit 1 }
   if (Select-String -Path "$PSScriptRoot\.github\workflows\release.yml" -Pattern 'rehearsal' -Quiet) { Write-Error 'A release must never use the practice updater.'; exit 1 }
 }
